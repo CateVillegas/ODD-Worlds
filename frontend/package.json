@@ -1,5 +1,5 @@
 {
-  "name": "odd-worlds-frontend",
+  "name": "orbit-frontend",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.3.4",
@@ -9,9 +9,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "@ai-sdk/react": "^4.0.108",
     "@base-ui/react": "^1.5.0",
-    "ai": "^7.0.105",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",

@@ -20,12 +20,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
       {/* Desktop / tablet left rail */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-20 flex-col items-center border-r border-border/60 bg-sidebar/70 py-5 backdrop-blur-xl sm:flex">
-        <Link href="/" className="group flex flex-col items-center gap-1.5" aria-label="Odd Worlds home">
+        <Link href="/" className="group flex flex-col items-center gap-1.5" aria-label="ORBIT home">
           <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 ring-1 ring-primary/30 transition-colors group-hover:bg-primary/25">
             <Orbit className="size-6 text-primary" />
           </span>
           <span className="font-display text-[10px] font-semibold tracking-widest text-foreground/90">
-            Odd Worlds
+            ORBIT
           </span>
         </Link>
 

@@ -399,7 +399,7 @@ def greeting(state: State) -> State:
     return {
         **state,
         "answer": (
-            "¡Hola! Soy Odd Worlds, un sistema que analiza los más de "
+            "¡Hola! Soy ORBIT, un sistema que analiza los más de "
             "6.000 exoplanetas confirmados del catálogo de la NASA y "
             "encuentra los más raros estadísticamente.\n\n"
             "Podés preguntarme lo que quieras sobre exoplanetas: cómo se "

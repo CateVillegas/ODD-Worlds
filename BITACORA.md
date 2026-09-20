@@ -1,4 +1,4 @@
-# Odd Worlds — Bitacora tecnica
+# ORBIT — Bitacora tecnica
 
 Registro de decisiones, pasos y explicaciones del proyecto.
 Tecnico pero explicado simple — para estudiar antes de la entrevista y como base para un paper.
@@ -7,7 +7,7 @@ Ultima actualizacion: 2026-09-20
 
 ---
 
-## Que es Odd Worlds
+## Que es ORBIT
 
 **El problema.** Hay mas de 6.000 exoplanetas confirmados. Alguien que quiere armar una propuesta de observacion (pedir tiempo de telescopio) necesita encontrar los que son estadisticamente raros *y* que ademas se pueden observar. Hoy eso se hace bajando un CSV y abriendo un notebook a mano.
 
@@ -287,7 +287,7 @@ Un diccionario tipado que pasa de nodo en nodo. Cada nodo saca lo que necesita, 
 
 **followup** — Si el usuario pregunta sobre resultados anteriores, usa el scored que ya esta en el estado. Si no hay resultados previos, dice "todavia no analice nada".
 
-**greeting** — Responde a saludos y preguntas generales sobre el sistema. Usa una respuesta predefinida que explica que es Odd Worlds y que puede hacer. Sin costo de API adicional (la unica llamada es la del router para clasificar).
+**greeting** — Responde a saludos y preguntas generales sobre el sistema. Usa una respuesta predefinida que explica que es ORBIT y que puede hacer. Sin costo de API adicional (la unica llamada es la del router para clasificar).
 
 **ask_user** — Fallback: "no entendi, reformula". Sugiere tres cosas que sabe hacer.
 
@@ -326,9 +326,9 @@ Se probo con dos consultas end-to-end:
 | "que tipos de exoplanetas existen" | route(knowledge) → kb_search → explain | Respuesta en español, tono calido, sin jerga, con dos preguntas sugeridas. 2 llamadas a Gemini. |
 | "buscame planetas rocosos con temperaturas extremas" | route(analysis) → parse_filters({pl_rade: lt 1.6, pl_eqt: gt 1000}) → query(429 planetas) → score → observability → report | Informe con top 10, 9 flagged, encontro Kepler-1087 b como dato limpio con score alto. 3 llamadas a Gemini. |
 
-### Que diferencia a Odd Worlds de preguntarle directo a ChatGPT
+### Que diferencia a ORBIT de preguntarle directo a ChatGPT
 
-ChatGPT puede *hablar* de exoplanetas (de su entrenamiento). Odd Worlds puede *analizarlos* (con datos reales y actuales). La diferencia es el recorrido:
+ChatGPT puede *hablar* de exoplanetas (de su entrenamiento). ORBIT puede *analizarlos* (con datos reales y actuales). La diferencia es el recorrido:
 
 1. El sistema te enseña que hay y que podes preguntar (KB + explain)
 2. Te sugiere preguntas concretas que puede analizar
@@ -351,42 +351,51 @@ El LLM es solo la interfaz. El valor esta en las herramientas que el grafo conec
 
 ---
 
-## Interfaz web — app.py
+## Interfaz web — arquitectura de dos servidores
 
 ### Que es
 
-Una interfaz Gradio con dos tabs:
-- **Agent**: chat conversacional con el grafo de LangGraph
-- **Dataset**: tabla explorable con los 6.366 exoplanetas del catalogo
+Un frontend Next.js (puerto 3000) conectado a un backend FastAPI (puerto 8000) que expone el grafo de LangGraph como API REST.
 
-### Decisiones de diseño
+### Por que se reemplazo Gradio
 
-**Por que Gradio y no Next.js.** El proyecto tiene un frontend Next.js preparado en `frontend/` (paleta violeta, starfield animado, chat con historial). Pero para la demo de la entrevista, Gradio arranca mas rapido, no necesita un servidor Node aparte, y se integra directo con Python. El frontend Next.js queda como referencia de arquitectura para un futuro deploy.
+Gradio arranca rapido y se integra directo con Python, pero la interfaz queda limitada en diseño y es dificil de personalizar. Para la entrevista, tener un frontend Next.js propio demuestra que se puede construir una interfaz real sobre el agente, no solo un wrapper de prototipado. Gradio (`app.py`) sigue en el repo como referencia pero ya no es la interfaz principal.
 
-**Tema deep-navy con violeta.** Fondo oscuro (#0b0f1e) con acentos en violeta (#8b5cf6). Background con gradientes radiales simulando nebulosa. Coherente con el tema espacial del proyecto.
+### api.py — el backend FastAPI
 
-**Layout tipo chat conversacional.** El area de chat tiene altura fija (`calc(100vh - 180px)`) con scroll interno — no crece con los mensajes empujando el input fuera de pantalla. Las sugerencias iniciales aparecen dentro del chatbot usando el parametro `examples` de Gradio, y el input queda siempre visible abajo. Es el patron estandar de interfaces como Claude o ChatGPT.
+Expone dos endpoints:
 
-**Sin sidebar.** El historial de conversaciones via dropdown no aportaba valor suficiente y robaba espacio al chat. Hay un boton "Nueva conversacion" en el header. La persistencia sigue funcionando via el checkpointer SQLite de LangGraph.
+- **POST /chat**: recibe `{message, thread_id}`, ejecuta el grafo con `SqliteSaver` como checkpointer, devuelve `{answer, trace, thread_id}`. Si el `thread_id` viene vacio, genera uno nuevo. Los errores se capturan y devuelven un mensaje amigable en vez de un 500.
+- **GET /dataset**: devuelve los primeros 500 planetas del catalogo con columnas renombradas a español. Para que el frontend pueda mostrar datos reales sin cargar el CSV directamente.
 
-**Respuestas en burbujas.** Las respuestas largas se parten en burbujas de ~30 palabras. La idea es que se lean como mensajes de chat, no como parrafos de un paper.
+CORS habilitado solo para `http://localhost:3000`. La API key de Gemini se carga de `.env` con `python-dotenv` — nunca esta en el codigo.
+
+### frontend/ — Next.js 16
+
+Stack: React 19, TypeScript, Tailwind CSS 4, shadcn/ui v4 (base-nova). Tema oscuro con acentos violeta y fondo de estrellas animado (`starfield.tsx`).
+
+**Estructura clave:**
+- `app/api/chat/route.ts` — proxy: recibe el POST del frontend y lo reenvía a FastAPI en el puerto 8000. Es un pass-through JSON, sin streaming, sin AI SDK.
+- `components/chat/chat-panel.tsx` — hook custom `useOrbitChat` que maneja mensajes, estado de carga, errores y regeneracion. Reemplazo del `useChat` del Vercel AI SDK que requeria OpenAI.
+- `components/chat/chat-workspace.tsx` — maneja multiples conversaciones con historial, cada una con su `threadId` para persistencia en el backend.
+- `components/chat/types.ts` — tipos `Message` y `Conversation` propios, sin dependencia del AI SDK.
+
+**Por que se saco el Vercel AI SDK.** El proyecto usa Gemini, no OpenAI. El AI SDK (`ai` + `@ai-sdk/react`) asume un backend compatible con OpenAI y agrega abstracciones innecesarias cuando el backend ya es un endpoint REST propio. El hook `useOrbitChat` hace lo mismo con ~40 lineas de codigo sin dependencias externas.
 
 ### Persistencia
 
-Se usa `SqliteSaver` de LangGraph como checkpointer. Cada conversacion tiene un `thread_id` que mantiene el estado del grafo entre mensajes. Asi el usuario puede hacer followup ("contame mas del primero") y el grafo sabe de que habla.
+Misma que antes: `SqliteSaver` de LangGraph como checkpointer en el backend. Cada conversacion tiene un `thread_id` que mantiene el estado del grafo entre mensajes. El frontend guarda el `threadId` en el estado de cada `Conversation` y lo envía en cada request.
 
-### Dataset tab
+### Dependencias nuevas
 
-Muestra las 12 columnas mas relevantes del catalogo con nombres en español. Headers sticky, filas alternadas, hover highlight. El objetivo es que alguien pueda explorar los datos sin abrir un notebook.
-
-### Dependencias nuevas para app.py
-
-- `gradio==6.27.0` — interfaz web
+- `fastapi==0.116.1` — API REST
+- `uvicorn==0.34.3` — servidor ASGI
 - `langgraph-checkpoint-sqlite==3.1.1` — persistencia de conversaciones
 
-### Nota sobre Gradio 6
+### Como levantar todo
 
-En Gradio 6, `theme` y `css` se pasan a `app.launch()`, no al constructor de `Blocks()`. Si se pasan a `Blocks()`, Gradio tira un warning y los ignora.
+1. Backend: `python api.py` (levanta en puerto 8000)
+2. Frontend: `cd frontend && pnpm dev` (levanta en puerto 3000)
 
 ---
 

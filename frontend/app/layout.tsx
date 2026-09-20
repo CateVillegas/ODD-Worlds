@@ -15,9 +15,9 @@ const spaceGrotesk = Space_Grotesk({
 })
 
 export const metadata: Metadata = {
-  title: 'Odd Worlds — Exoplanetas anomalos',
+  title: 'ORBIT — Exoplanetas anómalos',
   description:
-    'Habla con un agente especialista en exoplanetas anomalos. Explora mundos confirmados del NASA Exoplanet Archive.',
+    'Hablá con un agente especialista en exoplanetas anómalos. Explorá mundos confirmados del NASA Exoplanet Archive.',
 }
 
 export const viewport: Viewport = {

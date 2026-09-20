@@ -5,14 +5,15 @@ import { History, Orbit, Plus, Trash2, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ChatPanel } from "@/components/chat/chat-panel"
-import { deriveTitle, messageText, type Conversation } from "@/components/chat/types"
+import { deriveTitle, type Conversation } from "@/components/chat/types"
 
 function newConversation(): Conversation {
   return {
     id: crypto.randomUUID(),
-    title: "Nueva conversacion",
+    title: "Nueva conversación",
     messages: [],
     createdAt: Date.now(),
+    threadId: "",
   }
 }
 
@@ -28,9 +29,18 @@ export function ChatWorkspace() {
       setConversations((prev) =>
         prev.map((c) => {
           if (c.id !== id) return c
-          const title = deriveTitle(messages) ?? "Nueva conversacion"
+          const title = deriveTitle(messages) ?? "Nueva conversación"
           return { ...c, messages, title }
         }),
+      )
+    },
+    [],
+  )
+
+  const handleThreadId = useCallback(
+    (id: string, threadId: string) => {
+      setConversations((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, threadId } : c)),
       )
     },
     [],
@@ -63,7 +73,6 @@ export function ChatWorkspace() {
 
   return (
     <div className="flex h-dvh">
-      {/* History sidebar */}
       <HistoryList
         className="hidden w-72 shrink-0 md:flex"
         conversations={conversations}
@@ -73,7 +82,6 @@ export function ChatWorkspace() {
         onDelete={remove}
       />
 
-      {/* Mobile history overlay */}
       {historyOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
           <button
@@ -93,7 +101,6 @@ export function ChatWorkspace() {
         </div>
       )}
 
-      {/* Chat column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center gap-3 border-b border-border/60 bg-background/40 px-4 backdrop-blur-sm">
           <Button
@@ -107,7 +114,7 @@ export function ChatWorkspace() {
           </Button>
           <div className="min-w-0">
             <h2 className="truncate font-display text-sm font-semibold">{active.title}</h2>
-            <p className="text-[11px] text-muted-foreground">Especialista en exoplanetas anomalos</p>
+            <p className="text-[11px] text-muted-foreground">Especialista en exoplanetas · en línea</p>
           </div>
           <span className="ml-auto flex items-center gap-1.5 rounded-full bg-data/10 px-2.5 py-1 text-[11px] font-medium text-data ring-1 ring-data/20">
             <span className="size-1.5 animate-pulse rounded-full bg-data" />
@@ -116,7 +123,12 @@ export function ChatWorkspace() {
         </header>
 
         <div className="min-h-0 flex-1">
-          <ChatPanel key={active.id} conversation={active} onMessagesChange={handleMessagesChange} />
+          <ChatPanel
+            key={active.id}
+            conversation={active}
+            onMessagesChange={handleMessagesChange}
+            onThreadId={handleThreadId}
+          />
         </div>
       </div>
     </div>
@@ -162,29 +174,31 @@ function HistoryList({
       <div className="px-3">
         <Button onClick={onNew} className="w-full justify-start gap-2" size="lg">
           <Plus className="size-4" />
-          Nueva conversacion
+          Nueva conversación
         </Button>
       </div>
 
       <nav className="scroll-slim mt-3 flex-1 space-y-1 overflow-y-auto px-2 pb-4">
         {conversations.map((c) => {
-          const last = c.messages.length ? messageText(c.messages[c.messages.length - 1]) : "Sin mensajes todavia"
-          const active = c.id === activeId
+          const last = c.messages.length
+            ? c.messages[c.messages.length - 1].content.slice(0, 80)
+            : "Sin mensajes todavía"
+          const isActive = c.id === activeId
           return (
             <div
               key={c.id}
               className={cn(
                 "group relative flex cursor-pointer flex-col gap-0.5 rounded-lg px-3 py-2.5 transition-colors",
-                active ? "bg-primary/12 ring-1 ring-primary/25" : "hover:bg-accent",
+                isActive ? "bg-primary/12 ring-1 ring-primary/25" : "hover:bg-accent",
               )}
               onClick={() => onSelect(c.id)}
             >
               <div className="flex items-center gap-2">
-                <Orbit className={cn("size-3.5 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
+                <Orbit className={cn("size-3.5 shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
                 <span
                   className={cn(
                     "truncate text-sm font-medium",
-                    active ? "text-foreground" : "text-foreground/80",
+                    isActive ? "text-foreground" : "text-foreground/80",
                   )}
                 >
                   {c.title}
@@ -196,7 +210,7 @@ function HistoryList({
                   e.stopPropagation()
                   onDelete(c.id)
                 }}
-                aria-label="Eliminar conversacion"
+                aria-label="Eliminar conversación"
                 className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/15 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
               >
                 <Trash2 className="size-3.5" />
