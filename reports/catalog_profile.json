@@ -1,0 +1,32 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "70aec12",
+  "catalog_planets": 6488,
+  "complete_planets": 5736,
+  "features": [
+    "pl_orbper",
+    "pl_rade",
+    "pl_bmasse",
+    "pl_dens",
+    "pl_eqt"
+  ],
+  "mass_source": {
+    "calculada": 2875,
+    "medida": 2013,
+    "msini": 848
+  },
+  "radius_calculated": 1146,
+  "mass_or_radius_calculated": 4021,
+  "ecc_missing": 516,
+  "ecc_zero": 3103,
+  "ecc_zero_without_error": 3089,
+  "with_tsm": 4564,
+  "with_jwst_observations": 210,
+  "quality_status_full_catalog": {
+    "valor calculado": 3944,
+    "ok": 1102,
+    "sin error reportado": 389,
+    "sospechoso": 301
+  }
+}
