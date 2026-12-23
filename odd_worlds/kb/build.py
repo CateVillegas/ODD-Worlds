@@ -1,7 +1,6 @@
 """Construye la base de conocimiento. Se corre UNA vez (o cuando cambien los docs).
 
-    pip install trafilatura requests sentence-transformers rank-bm25 pandas pyarrow lxml
-    python kb_build.py
+    python -m odd_worlds.kb.build
 
 Deja tres cosas en data/kb/:
     raw/*.txt        el texto crudo de cada fuente (para que puedas leerlo vos)
@@ -22,7 +21,6 @@ import numpy as np
 import pandas as pd
 import requests
 import trafilatura
-from sentence_transformers import SentenceTransformer
 
 KB = DATA / "kb"
 RAW = KB / "raw"
@@ -47,8 +45,13 @@ PROSE_SOURCES = {
 # Documento de columnas: es una tabla HTML, se parsea distinto.
 COLUMNS_SOURCE = "https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html"
 
-MAX_WORDS = 400   # tamaño máximo de un fragmento de prosa
-OVERLAP = 50      # palabras que se repiten entre fragmentos consecutivos
+# Tamaño de los fragmentos, en TOKENS del modelo de embeddings y no en
+# palabras: el modelo solo mira los primeros 128 tokens de cada texto (su
+# max_seq_length) y descarta el resto sin avisar. Con 400 palabras, un
+# fragmento largo quedaba representado solo por su título y su comienzo.
+MAX_TOKENS = 128
+OVERLAP_WORDS = 15   # palabras repetidas entre fragmentos consecutivos de una sección
+MIN_WORDS = 20       # fragmentos más cortos no aportan (salvo que sean la sección entera)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -81,39 +84,49 @@ def download(name: str, url: str) -> str:
 # 2. Corte de prosa: por sección, no por caracteres
 # ─────────────────────────────────────────────────────────────
 
-def chunk_prose(text: str, source: str, url: str) -> list[dict]:
-    """Corta por encabezado markdown. Si una sección es muy larga, la parte
-    en pedazos con solapamiento. El título del documento y el de la sección
-    se repiten arriba de cada fragmento.
+def chunk_prose(text: str, source: str, url: str, count_tokens=None,
+                max_tokens: int = MAX_TOKENS) -> list[dict]:
+    """Corta por encabezado markdown. Si una sección no entra en max_tokens,
+    la parte en pedazos con solapamiento. El título del documento y el de la
+    sección se repiten arriba de cada fragmento.
 
     Por qué: un fragmento que dice "orbitan tan cerca que la temperatura llega
     a miles de grados" es inútil si no dice arriba "Tipos - Júpiter calientes".
     Eso ayuda a la búsqueda semántica Y a la de palabras clave.
+
+    count_tokens: cuenta tokens como el modelo de embeddings (incluidos los
+    especiales). Se inyecta para poder testear sin cargar el modelo.
     """
+    count_tokens = count_tokens or (lambda t: len(t.split()) * 2)  # cota conservadora
     doc_title = source.replace("_", " ")
     chunks: list[dict] = []
     section = "Introducción"
     buffer: list[str] = []
 
     def flush():
-        """Cierra la sección actual y la parte si hace falta."""
+        """Cierra la sección actual y la parte en pedazos que entren en el modelo."""
         if not buffer:
             return
+        header = f"{doc_title} — {section}\n\n"
         words = " ".join(buffer).split()
-        step = MAX_WORDS - OVERLAP
-        for i in range(0, len(words), step):
-            piece = " ".join(words[i:i + MAX_WORDS])
-            if len(piece.split()) < 20:      # fragmentos muy cortos no aportan
-                continue
-            chunks.append({
-                "text": f"{doc_title} — {section}\n\n{piece}",
-                "source": source,
-                "url": url,
-                "section": section,
-                "kind": "concepto",
-            })
-            if i + MAX_WORDS >= len(words):
+        i = 0
+        while i < len(words):
+            # Agrega palabras mientras el fragmento completo entre en max_tokens.
+            j = i + 1
+            while j < len(words) and count_tokens(header + " ".join(words[i:j + 1])) <= max_tokens:
+                j += 1
+            piece = words[i:j]
+            if len(piece) >= MIN_WORDS or (i == 0 and j == len(words)):
+                chunks.append({
+                    "text": header + " ".join(piece),
+                    "source": source,
+                    "url": url,
+                    "section": section,
+                    "kind": "concepto",
+                })
+            if j >= len(words):
                 break
+            i = max(j - OVERLAP_WORDS, i + 1)
         buffer.clear()
 
     for line in text.splitlines():
@@ -163,7 +176,7 @@ def chunk_columns(url: str) -> list[dict]:
 # 4. Nota propia
 # ─────────────────────────────────────────────────────────────
 
-def chunk_own_notes() -> list[dict]:
+def chunk_own_notes(count_tokens=None, max_tokens: int = MAX_TOKENS) -> list[dict]:
     """Tu documento: qué considera raro este sistema. Escribilo en
     data/kb/raw/rareza.md antes de correr esto.
     """
@@ -171,7 +184,8 @@ def chunk_own_notes() -> list[dict]:
     if not path.exists():
         print("  ojo: falta data/kb/raw/rareza.md (tu definición de 'raro')")
         return []
-    return chunk_prose(path.read_text(encoding="utf-8"), "definicion_de_rareza", "local")
+    return chunk_prose(path.read_text(encoding="utf-8"), "definicion_de_rareza", "local",
+                       count_tokens, max_tokens)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -179,12 +193,22 @@ def chunk_own_notes() -> list[dict]:
 # ─────────────────────────────────────────────────────────────
 
 def build():
-    KB.mkdir(parents=True, exist_ok=True)
-    all_chunks: list[dict] = []
+    # Import diferido: torch tarda en cargar y solo hace falta acá.
+    from sentence_transformers import SentenceTransformer
 
+    KB.mkdir(parents=True, exist_ok=True)
+    # El modelo se carga primero: su tokenizer decide dónde cortar.
+    # La primera vez lo baja (~450 MB); después corre sin internet.
+    model = SentenceTransformer(EMBED_MODEL)
+    limit = model.max_seq_length
+
+    def count_tokens(text: str) -> int:
+        return len(model.tokenizer(text)["input_ids"])
+
+    all_chunks: list[dict] = []
     print("prosa:")
     for name, url in PROSE_SOURCES.items():
-        all_chunks += chunk_prose(download(name, url), name, url)
+        all_chunks += chunk_prose(download(name, url), name, url, count_tokens, limit)
 
     print("columnas:")
     cols = chunk_columns(COLUMNS_SOURCE)
@@ -192,14 +216,15 @@ def build():
     all_chunks += cols
 
     print("notas propias:")
-    all_chunks += chunk_own_notes()
+    all_chunks += chunk_own_notes(count_tokens, limit)
 
     df = pd.DataFrame(all_chunks)
     print(f"\ntotal: {len(df)} fragmentos")
     print(df.groupby(["kind"]).size())
+    too_long = sum(count_tokens(t) > limit for t in df["text"])
+    print(f"fragmentos que el modelo truncaría (> {limit} tokens): {too_long}")
 
-    print("\ncalculando embeddings (la primera vez baja el modelo)…")
-    model = SentenceTransformer(EMBED_MODEL)
+    print("\ncalculando embeddings…")
     # normalize_embeddings=True hace que la similitud coseno sea un simple
     # producto punto, que es más rápido y evita normalizar después.
     vectors = model.encode(
