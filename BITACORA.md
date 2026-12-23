@@ -227,7 +227,12 @@ Es un modelo que razona antes de responder, y esos tokens se descuentan del tope
 
 ## Interfaz web
 
-Next.js (puerto 3000) + FastAPI (puerto 8000). `POST /chat` recibe `{message, thread_id}` y devuelve `{answer, trace, thread_id}`. La v1 tenía también `GET /dataset`, que devolvía 500 siempre (NaN no es JSON válido) y el frontend no usaba: se eliminó.
+Next.js (puerto 3000) + FastAPI (puerto 8000).
+
+- `POST /chat` recibe `{message, thread_id}` y devuelve `{answer, trace, thread_id, intent, analysis}`. `analysis` trae los datos del análisis (filtros, cuántos planetas, qué se aflojó, los 20 resultados con su atribución, las recomendaciones) **solo en el turno que consultó el catálogo**. El checkpointer conserva los resultados del turno anterior, así que un seguimiento los tiene en el estado; mostrarlos de nuevo como si fueran nuevos confundiría. Se decide mirando la traza, que arranca vacía en cada turno.
+- `GET /population`: los planetas con las variables del modelo completas, en columnas y con 4 cifras significativas (es para un gráfico), más la fecha del snapshot. Se arma una vez por servidor.
+
+**Por qué la API devuelve datos y no solo texto** (diciembre): un análisis son 20 planetas con score, atribución, calidad, TSM y JWST. En prosa no se pueden ordenar, comparar ni exportar, y el usuario de esta herramienta necesita una lista corta que pueda llevar a su propuesta. El texto del informe queda como lectura; la tabla es el resultado. Ver "Repensar el producto". La v1 tenía también `GET /dataset`, que devolvía 500 siempre (NaN no es JSON válido) y el frontend no usaba: se eliminó.
 
 Bug corregido en el frontend: "Reintentar" recortaba desde el último mensaje del asistente, que tras un error es la respuesta válida del turno anterior: la borraba. La lógica está en `frontend/lib/chat-retry.mjs`, con tests sobre el runner nativo de Node.
 

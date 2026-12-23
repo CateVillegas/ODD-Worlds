@@ -2,9 +2,14 @@
 
     python api.py          # escucha en 127.0.0.1:8000
 
-Un solo endpoint, POST /chat. Cada conversación tiene un thread_id y el
-checkpointer de SQLite guarda su estado entre mensajes (así funcionan las
-preguntas de seguimiento).
+Dos endpoints:
+  POST /chat        una pregunta. Devuelve el texto y, si ese turno analizó
+                    el catálogo, los datos del análisis (para la tabla).
+  GET  /population  los planetas con las variables del modelo completas,
+                    para dibujar dónde cae cada resultado.
+
+Cada conversación tiene un thread_id y el checkpointer de SQLite guarda su
+estado entre mensajes (así funcionan las preguntas de seguimiento).
 """
 
 from __future__ import annotations
@@ -13,6 +18,7 @@ import logging
 import sqlite3
 import uuid
 from contextlib import asynccontextmanager
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -45,10 +51,59 @@ class ChatRequest(BaseModel):
         return v.strip()
 
 
+class Analysis(BaseModel):
+    """Los datos de un análisis. El texto del informe los resume; estos son
+    los que la interfaz muestra en la tabla y se pueden exportar."""
+    status: Literal["scored", "insufficient"]
+    filters: list[dict[str, Any]]
+    subset_size: int | None
+    relaxed: list[str]
+    results: list[dict[str, Any]]
+    recommendations: list[dict[str, Any]]
+
+
 class ChatResponse(BaseModel):
     answer: str
     trace: list[str]
     thread_id: str
+    intent: str | None = None
+    analysis: Analysis | None = None
+
+
+def _analysis(state: dict) -> Analysis | None:
+    """Solo si este turno consultó el catálogo. El checkpointer conserva los
+    resultados del turno anterior; un seguimiento no debe mostrarlos como
+    si fueran nuevos. La traza arranca vacía en cada turno, así que dice
+    qué pasó en este."""
+    trace = state.get("trace", [])
+    if not any(step.startswith("query") for step in trace):
+        return None
+    scored = any(step.startswith("score") for step in trace)
+    return Analysis(
+        status="scored" if scored else "insufficient",
+        filters=state.get("filters", []),
+        subset_size=state.get("subset_size"),
+        relaxed=state.get("relaxed", []),
+        results=state.get("results", []) if scored else [],
+        recommendations=state.get("recommendations", []) if scored else [],
+    )
+
+
+def _population() -> dict:
+    """Columnas en vez de filas (pesa la mitad) y 4 cifras significativas:
+    es para un gráfico, no para recalcular nada."""
+    import json
+
+    from odd_worlds.catalog.anomaly import FEATURES
+    from odd_worlds.catalog.fetch import META, complete_catalog
+
+    df = complete_catalog()
+    meta = json.loads(META.read_text(encoding="utf-8")) if META.exists() else {}
+    return {
+        "catalog": {"downloaded_utc": meta.get("downloaded_utc"), "rows": meta.get("rows")},
+        "pl_name": df["pl_name"].tolist(),
+        "columns": {c: [float(f"{v:.4g}") for v in df[c]] for c in FEATURES},
+    }
 
 
 def _default_graph():
@@ -68,7 +123,7 @@ def _default_graph():
 
 def create_app(graph=None) -> FastAPI:
     """graph: en los tests se inyecta uno falso; si no, se arma el real al arrancar."""
-    holder = {"graph": graph}
+    holder = {"graph": graph, "population": None}
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -103,7 +158,16 @@ def create_app(graph=None) -> FastAPI:
             answer=result.get("answer", "No pude generar una respuesta."),
             trace=result.get("trace", []),
             thread_id=thread_id,
+            intent=result.get("intent"),
+            analysis=_analysis(result),
         )
+
+    @app.get("/population")
+    def population():
+        # Se arma una vez: el catálogo no cambia mientras corre el servidor.
+        if holder["population"] is None:
+            holder["population"] = _population()
+        return holder["population"]
 
     return app
 

@@ -115,8 +115,11 @@ def _to_records(df: pd.DataFrame) -> list[dict]:
     # eclipse, imagen directa, curva de fase).
     present = [c for c in JWST_COLS if c in df.columns]
     df["jwst_obs"] = df[present].fillna(0).sum(axis=1).astype(int) if present else 0
-    cols = ["pl_name", "anomaly_score", "anomaly_type", "quality_status", "quality_flag", *FEATURES,
-            "pl_orbeccen", "pl_tsm", "pl_esm", "jwst_obs"]
+    # Los z por variable viajan con cada resultado: la interfaz los usa para
+    # mostrar en qué es raro el planeta y hacia qué lado.
+    cols = ["pl_name", "hostname", "discoverymethod", "disc_year",
+            "anomaly_score", "anomaly_type", "quality_status", "quality_flag", *FEATURES,
+            *[f"z_{f}" for f in FEATURES], "pl_orbeccen", "pl_tsm", "pl_esm", "jwst_obs"]
     cols = [c for c in cols if c in df.columns]
     out = df.head(TOP_N)[cols].astype(object).where(df.head(TOP_N)[cols].notna(), None)
     return out.to_dict(orient="records")
