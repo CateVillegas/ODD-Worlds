@@ -99,7 +99,13 @@ def load():
     chunks = pd.read_parquet(KB / "chunks.parquet")
     vectors = np.load(KB / "embeddings.npy")
     bm25 = BM25Okapi([tokenize(t) for t in chunks["text"]])
-    model = SentenceTransformer(EMBED_MODEL)
+    # local_files_only: el sistema en ejecución no sale a internet. El modelo
+    # se baja una sola vez al construir la KB (python -m odd_worlds.kb.build).
+    try:
+        model = SentenceTransformer(EMBED_MODEL, local_files_only=True)
+    except OSError as e:
+        raise RuntimeError("falta el modelo de embeddings en el caché local: "
+                           "corré python -m odd_worlds.kb.build una vez") from e
     return chunks, vectors, bm25, model
 
 

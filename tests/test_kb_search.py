@@ -55,3 +55,26 @@ def test_bm25_solo_usa_terminos_que_no_dependen_del_idioma():
     assert search.lexical_terms(q) == ["pl_orbeccen", "trappist-1", "kepler-16"]
     assert search.lexical_terms("planetas que se achicharran") == []
     assert "trappist-1" in search.tokenize("Explore TRAPPIST-1 system")
+
+
+def test_en_ejecucion_el_modelo_se_carga_sin_internet(monkeypatch, tmp_path):
+    import sys
+    import types
+    import pandas as pd
+
+    llamadas = {}
+
+    class FakeST:
+        def __init__(self, name, **kwargs):
+            llamadas.update(kwargs)
+
+    monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=FakeST))
+    pd.DataFrame({"text": ["hola mundo"]}).to_parquet(tmp_path / "chunks.parquet")
+    np.save(tmp_path / "embeddings.npy", np.zeros((1, 2)))
+    monkeypatch.setattr(search, "KB", tmp_path)
+    search.load.cache_clear()
+    try:
+        search.load()
+    finally:
+        search.load.cache_clear()
+    assert llamadas.get("local_files_only") is True
