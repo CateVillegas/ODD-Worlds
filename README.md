@@ -2,23 +2,25 @@
 
 Una herramienta que responde **en español y en lenguaje natural** cuáles de los exoplanetas confirmados son **estadísticamente anómalos**, **en qué** son anómalos y **cuáles de esos conviene observar**.
 
-![Análisis de planetas rocosos: lectura, recomendados, tabla de los 20 más raros y ficha del planeta elegido con su gráfico frente a la población](docs/img/analisis.png)
+![Análisis de planetas gigantes: filtros editables, recomendados para observar, tabla de los 20 más raros con etiquetas y ficha del planeta elegido frente a la población](docs/img/analisis.png)
 
-*"¿Qué planetas rocosos son raros y se podrían observar?": lo que entendió, una lectura corta, los recomendados para observar, los 20 más raros con en qué lo son y si el dato es confiable, y la ficha del elegido frente a la población. Captura de la app con datos reales.*
+*Planetas gigantes (radio ≥ 6), con los filtros armados a mano: los recomendados para observar (primero los que tienen la masa medida), los 20 más raros con en qué lo son, qué valor calculó el archivo y qué clase de raro es (enana marrón, super-puff), y la ficha del elegido frente a la población. Captura de la app con datos reales, sin modelo de lenguaje.*
 
 **Para quién:** quien arma una propuesta de observación de atmósferas de exoplanetas. El tiempo de telescopio es el recurso escaso: en el ciclo 5 del JWST se aprobaron 254 de 2855 propuestas ([STScI](https://www.stsci.edu/contents/newsletters/2026-volume-43-issue-01/jwst-cycle-5-proposal-selection)). Hoy elegir objetivos raros se hace bajando un CSV y abriendo un notebook.
 
 **Qué tiene de distinto:** las herramientas de priorización publicadas ordenan por TSM dentro de cada tipo de planeta: responden "¿cuál es el mejor objetivo de un tipo conocido?". Esta responde **"¿cuál es raro, y por lo tanto tiene una pregunta científica propia, y todavía nadie lo pidió?"**, y dice cuánto confiar en esa rareza.
 
-**Lo que no es:** un chatbot de astronomía. **El modelo de lenguaje no aporta ni un dato.** Interpreta la pregunta y redacta; los números salen del catálogo de la NASA y de código determinista. La interfaz es una mesa de trabajo: se pide en lenguaje natural, y el resultado es una tabla que se puede ordenar, comparar y exportar.
+**Lo que no es:** un chatbot de astronomía. **El modelo de lenguaje no aporta ni un dato.** Interpreta la pregunta y redacta; los números salen del catálogo de la NASA y de código determinista. La interfaz es una mesa de trabajo: se pide en lenguaje natural **o con filtros**, y el resultado es una tabla que se puede corregir, comparar y exportar. Sin clave de Gemini, todo el análisis funciona igual.
+
+**Tampoco es un agente autónomo, y es a propósito.** Es un *workflow*: un grafo fijo donde el LLM está en los bordes (clasificar, extraer filtros, redactar) y cada decisión de flujo la toma código testeable. Un agente que eligiera sus propios pasos agregaría costo, resultados que cambian entre corridas y evaluaciones más difíciles, para hacer lo que acá son unas pocas reglas fijas. La parte que sí itera (aflojar filtros hasta tener datos suficientes) es un ciclo determinista. Por qué y qué cambiaría esa decisión: [bitácora](BITACORA.md#agente-workflow-o-chatbot).
 
 ---
 
 ## Cuatro reglas de producto
 
-1. **"Raro" se calcula, no se opina.** Isolation Forest sobre período, radio, masa, densidad y temperatura de equilibrio.
+1. **"Raro" se calcula, no se opina, y solo con lo medido.** Isolation Forest sobre período, radio, masa, densidad y temperatura de equilibrio. A la mitad del catálogo el archivo le completó la masa o el radio con una fórmula: esos planetas se comparan con los demás solo en las variables medidas. La rareza es un percentil entre comparables.
 2. **Se dice en qué es raro.** Atribución por variable (z-score robusto en la misma escala que ve el modelo).
-3. **Raro no alcanza.** Se ordena por TSM, la métrica de espectroscopía de [Kempton et al. 2018](https://arxiv.org/abs/1805.03671) que ya trae el catálogo, y se descartan los planetas con observaciones del JWST ya aprobadas.
+3. **Raro no alcanza.** Se descartan los planetas con observaciones del JWST ya aprobadas y se ordena por TSM, la métrica de espectroscopía de [Kempton et al. 2018](https://arxiv.org/abs/1805.03671) que ya trae el catálogo. Primero van los **listos para proponer**: con la masa medida con error menor al 50%, sin la cual no se puede interpretar el espectro ([Batalha et al. 2019](https://arxiv.org/abs/1910.00076)). Los demás quedan como "medir la masa antes".
 4. **Anomalía real ≠ mala medición.** Cada planeta lleva un estado de calidad: `sospechoso`, `valor calculado`, `sin error reportado` u `ok`. Los sospechosos van en una lista aparte, visible y con su motivo: no se descartan en silencio, pero tampoco ocupan el lugar de los planetas interesantes.
 
 ---
@@ -40,12 +42,16 @@ flowchart TD
     query -->|≥ 100 planetas| score --> observability --> report --> E
     query -->|< 100 y quedan intentos| relax --> query
     query -->|< 100 y nada que aflojar| insufficient --> E
+    score -->|ningún grupo de 100 comparables| insufficient
+    F([filtros editados]) -.->|POST /analyze, sin LLM| query
 ```
 
 - **El ciclo:** si los filtros dejan menos de 100 planetas, `relax` afloja la condición que más limita (10 percentiles del catálogo por vez, hasta 3 veces) y lo anota. Si no alcanza, responde que no hay datos suficientes. **Nunca puntúa con datos insuficientes y nunca queda colgado.**
 - **Salida estructurada validada:** la intención y los filtros vuelven del LLM como JSON validado con pydantic (columnas permitidas, tipos, intervalos coherentes). Si no valida, el sistema lo dice en vez de adivinar.
 - **Base de conocimiento:** para quien no sabe qué preguntar. Búsqueda híbrida (BM25 + embeddings multilingües locales, fusionados con Reciprocal Rank Fusion) sobre páginas de la NASA, la documentación de columnas del archivo y [`rareza.md`](data/kb/raw/rareza.md), un documento propio con fuentes. Las respuestas terminan con dos preguntas que el sistema sí puede analizar.
 - **Conversaciones persistidas** en SQLite con el checkpointer de LangGraph: se puede preguntar por los resultados del análisis anterior.
+- **El lenguaje natural es un atajo, no una dependencia.** Lo que el modelo entendió aparece como filtros editables. Corregirlos corre el mismo tramo del grafo (`query` → `relax` → `score` → `observability`) por `POST /analyze`, sin LLM, y el análisis editado pasa a ser el contexto de las preguntas de seguimiento. `?f=[...]` en la URL abre un análisis por filtros: un link que da siempre lo mismo.
+- **Etiquetas con criterio publicado:** si la rareza ya tiene nombre (masa de enana marrón, más de 13 Júpiter; período ultracorto, menos de un día; super-puff), se dice. Son reglas fijas con fuente, no opinión del modelo.
 - **Si Gemini falla**, el análisis igual muestra los números con una plantilla.
 - **La API devuelve datos, no solo texto:** el turno que analiza trae los 20 resultados con su atribución, los sospechosos y las recomendaciones. La interfaz los muestra como tabla y el texto del modelo queda como lectura de esa tabla.
 
@@ -63,7 +69,7 @@ Detalle completo en la [bitácora](BITACORA.md). Cada número de esta sección s
 
 **La excentricidad se sacó del modelo.** En el catálogo, la mayoría de las excentricidades son exactamente 0, casi todas sin error y en su mayoría de una tabla de Kepler que asume órbitas circulares: una convención, no una medición. Con esa variable adentro, era la que más empujaba a la mitad del top 20, porque los planetas con excentricidad medida parecían raros frente a una población de ceros asumidos. → [`reports/eccentricity.md`](reports/eccentricity.md)
 
-**Gran parte de las masas y radios del catálogo no son mediciones.** El archivo completa valores faltantes con una relación masa-radio, y entre los planetas que usa el modelo es la mayoría. Una "rareza" en el plano masa-radio puede ser de la fórmula y no del planeta. Por eso `valor calculado` es un estado de calidad propio. → [`reports/catalog_profile.md`](reports/catalog_profile.md)
+**Cada planeta se compara solo en lo que se midió.** De los 5736 planetas con datos completos, a 2875 el archivo les calculó la masa con una relación masa-radio y a 1146 el radio; solo 1698 tienen las dos cosas medidas. ¿Esos valores calculados cambian qué planetas *medidos* parecen raros? Se midió con un control: entrenar con un subconjunto al azar del mismo tamaño comparte 17,4 del top 20 con el modelo original (el ruido de semilla es 17,9); entrenar solo con planetas medidos comparte 12,2. El efecto es de la fórmula, no del tamaño. La predicción se escribió antes de correrlo. Ahora hay tres comparaciones (todo medido, sin masa, sin radio), cada una entrenada solo con planetas que tienen esas variables medidas, y el score es el percentil entre comparables. → [`reports/measured_only.md`](reports/measured_only.md), [`reports/lenses.md`](reports/lenses.md)
 
 **La calidad no depende de la pregunta; la rareza sí.** Si "error grande" se mide contra la dispersión de cada pregunta, entre los rocosos (donde el radio varía poco) casi cualquier error parece grande: 599 de 1125 quedaban sospechosos. Medido contra el catálogo completo, 73. Y aun así los datos rotos son lo más raro que hay: por eso van aparte. → [`reports/quality_by_query.md`](reports/quality_by_query.md)
 
@@ -95,7 +101,7 @@ Detalle completo en la [bitácora](BITACORA.md). Cada número de esta sección s
 
 ## Correrlo en tu computadora
 
-Requisitos: Python 3.12, Node 20+ con [pnpm](https://pnpm.io/) y una API key de [Gemini](https://aistudio.google.com/apikey) (solo para la conversación; tests y experimentos no la usan).
+Requisitos: Python 3.12, Node 20+ con [pnpm](https://pnpm.io/) y, opcional, una API key de [Gemini](https://aistudio.google.com/apikey). Sin la clave funcionan el análisis por filtros ("Empezar sin escribir" en la pantalla de inicio), los tests y los experimentos; la clave hace falta para preguntar en lenguaje natural.
 
 ```bash
 git clone <este repo> && cd odd-worlds
@@ -140,6 +146,8 @@ python -m experiments.eccentricity      # con y sin excentricidad
 python -m experiments.min_subset        # tamaño mínimo del subconjunto (tarda)
 python -m experiments.retrieval         # calidad de la búsqueda
 python -m experiments.quality_by_query  # sospechosos según la pregunta
+python -m experiments.measured_only     # ¿los valores calculados cambian el ranking? (fase 3)
+python -m experiments.lenses            # qué devuelve el grafo comparando solo lo medido
 ```
 
 Evaluación de punta a punta (sí gasta crédito de Gemini, por eso pide `--yes`):
@@ -154,11 +162,14 @@ python -m evals.evaluator --yes        # corre los casos y escribe reports/evals
 ## Limitaciones conocidas
 
 - **Raro en el catálogo no es raro en el universo.** El catálogo está sesgado por los métodos de detección (planetas grandes y cercanos son más fáciles de ver).
-- **Los scores dependen de la consulta.** Se normalizan dentro de cada subconjunto, así que no se comparan entre preguntas.
+- **Los scores dependen de la consulta.** Son percentiles dentro de cada pregunta: no se comparan entre preguntas.
+- **Comparar con menos variables discrimina menos.** Un planeta con la masa calculada se compara en período, radio y temperatura: puede ser raro en masa y el sistema no lo puede saber. Es el precio de no inventar. Y el percentil 99 de un grupo de 4000 y el de uno de 200 no tienen la misma resolución.
+- **Mucho del top de todo el catálogo son casi estrellas.** El archivo incluye objetos de hasta 30 masas de Júpiter, y los de más de 13 (régimen de enana marrón) dominan el top de "gigantes" y de "todo". Son extremos reales del catálogo y la etiqueta lo dice, pero para quien busca *planetas* raros conviene filtrar la masa.
+- **"msini" se mezcla con masa real** en la comparación sin radio: es una masa mínima. Es una medición, no una fórmula, y alcanza para etiquetar enanas marrones (la real es mayor), pero no es la masa.
 - **"Recomendado" todavía no exige un mínimo de TSM.** Hoy se ordena por TSM; el paso siguiente son los umbrales por tamaño de planeta de Kempton+2018.
 - **Las órbitas excéntricas genuinas quedan fuera del score.** Modelarlas solo entre planetas con excentricidad medida es el paso siguiente.
 - **Evaluación end-to-end pendiente:** el evaluador está listo; faltan los casos.
-- **Mucha rareza es de masas calculadas.** Entre los rocosos, la mayoría de los más raros lo son por la relación masa-radio, y casi todos esos tienen la masa calculada con una fórmula. La interfaz lo marca; el experimento pendiente compara el ranking con y sin esos planetas.
+- **Entre los rocosos raros, ninguno recomendado está listo para proponer:** ninguno tiene la masa medida. Es un resultado, no un error: para ellos el paso siguiente es velocidad radial, no el JWST. Que la herramienta sirva también para elegir objetivos de seguimiento en tierra es una hipótesis a probar.
 - **No está validado con usuarios.** Que el hueco exista para quien escribe propuestas es una hipótesis; el paso siguiente es mostrárselo a 3 a 5 personas y mirar qué hacen con la tabla.
 
 ### Fuera de alcance, a propósito
@@ -174,7 +185,7 @@ odd_worlds/
   catalog/   fetch.py (descarga y snapshot) · anomaly.py (modelo, atribución, calidad) · filters.py
   kb/        build.py (descarga y chunking) · search.py (búsqueda híbrida)
   agent/     graph.py (grafo) · prompts.py · llm.py (Gemini)
-api.py       FastAPI: POST /chat, GET /population
+api.py       FastAPI: POST /chat, POST /analyze (sin LLM), GET /population
 frontend/    Next.js (DESIGN.md: sistema de diseño)
 docs/        maquetas de diseño y capturas
 experiments/ scripts que generan reports/

@@ -56,6 +56,22 @@ El análisis de interfaz, las tres direcciones visuales y la elección están en
 
 **Lo que esto no prueba.** Que el hueco exista para usuarios reales es una hipótesis: no hablé con nadie que escriba propuestas. El paso siguiente de producto es mostrarle la herramienta a 3 a 5 investigadores y mirar qué hacen con la tabla. Y hay una alerta que salió de los propios datos: entre los rocosos, más de la mitad del top es raro por la relación masa-radio, y casi todos esos tienen la masa calculada por una fórmula. Si la rareza de la mayoría es un artefacto, el valor del producto depende de poder separar lo medido de lo calculado. Eso es lo que mide el experimento de la fase 3.
 
+### Segunda vuelta: qué valor aporta de verdad (diciembre)
+
+La pregunta fue directa: ¿qué valor aporta esto, sin optimismo? Respuesta, separando lo que está medido de lo que no.
+
+**Lo que el sistema hacía mal, aunque cada pieza estuviera testeada.** El modelo puntuaba con valores que nadie midió. En todo el catálogo, el top eran objetos de imagen directa y velocidad radial con un radio de ~12 radios terrestres puesto por una fórmula. Entre los rocosos, la mitad eran planetas cuya masa salió de la misma fórmula que su radio. El sistema "descubría" la relación masa-radio del archivo. Es el tipo de error que hace que un usuario experto deje de confiar en todo lo demás. Ese era el riesgo de producto más grande, más que cualquier detalle de la interfaz.
+
+**Lo que hace bien ahora (y se puede verificar en `reports/lenses.md`):**
+- Compara cada planeta solo en lo medido. Entre los gigantes aparecen objetos que la literatura ya conoce como raros: super-puffs (Kepler-51 d, Kepler-87 c, TOI-791 b), júpiteres ultracalientes (KELT-9 b), compañeros de imagen directa en órbitas enormes. Que el método **redescubra clases conocidas** es la evidencia de que mide algo físico y no ruido.
+- Dice qué clase de raro es cada uno (etiquetas con criterio publicado) y si está listo para pedir el JWST o primero necesita que le midan la masa.
+- Funciona sin modelo de lenguaje: filtros editables, link reproducible, CSV.
+
+**Lo que no aporta, y no hay que vender:**
+- No descubre planetas: ordena un catálogo público. Un experto con un notebook llega a la misma lista en una tarde. El valor es que esa tarde se vuelve un minuto, con la calidad del dato a la vista y sin errores de procedencia que un notebook apurado sí comete. Es una herramienta de *triage*, no de ciencia nueva.
+- "Raro en el catálogo" mezcla física con sesgos de detección y con la decisión del archivo de incluir objetos de hasta 30 masas de Júpiter. Las etiquetas lo hacen visible; no lo resuelven.
+- El usuario sigue siendo una hipótesis. Hay una señal nueva, que salió de los datos: entre los rocosos raros, **ninguno** de los recomendados tiene la masa medida. Para ellos el paso útil no es el JWST sino velocidad radial. Puede que el usuario real sea quien elige objetivos de seguimiento en tierra, no quien escribe la propuesta del JWST. Es lo primero que preguntaría en una prueba con usuarios.
+
 ## Decisiones de arquitectura
 
 ### Por qué un grafo y no una cadena lineal
@@ -212,7 +228,7 @@ Alternativa descartada: sacar los sospechosos antes de entrenar Isolation Forest
 
 ### La rareza depende de la consulta
 
-El grafo corre Isolation Forest sobre el subconjunto filtrado de cada pregunta: un planeta puede ser normal entre todos y rarísimo entre los terrestres. Consecuencia que hay que saber decir: los scores no son comparables entre consultas (están normalizados dentro de cada subconjunto).
+El grafo corre Isolation Forest sobre el subconjunto filtrado de cada pregunta: un planeta puede ser normal entre todos y rarísimo entre los terrestres. Consecuencia que hay que saber decir: los scores no son comparables entre consultas (son percentiles dentro de cada subconjunto).
 
 ### Tamaño mínimo: 100 planetas (empezó en 50)
 
@@ -249,13 +265,58 @@ Por qué se escribe la predicción antes: después de ver un resultado, cualquie
 
 **Decisión:** cada planeta se compara solo en lo que se midió. Ver la sección siguiente.
 
+### Cada planeta se compara solo en lo que se midió
+
+Tres comparaciones (`LENSES` en `anomaly.py`), en orden de preferencia:
+
+| comparación | variables | quién entra a entrenar |
+|---|---|---|
+| `completo` | las 5 | masa y radio medidos |
+| `sin_masa` | período, radio, temperatura | todo el que tenga el radio medido |
+| `sin_radio` | período, masa, temperatura | todo el que tenga masa medida o masa mínima (msini) |
+
+Cada planeta se puntúa en la primera comparación para la que tiene todo medido **y** que reúne al menos 100 comparables dentro de la pregunta (el mismo piso de `reports/min_subset.md`). Si ninguna llega, no se puntúa: puede haber 150 planetas en total y ningún grupo de 100 que comparta variables medidas, y el sistema lo dice (`test_si_ninguna_comparacion_alcanza_no_se_puntua`).
+
+Decisiones que hay que poder defender:
+- **Entrena con todos los que tienen medidas esas variables**, también los que ya se puntuaron en una comparación más completa. Un planeta con masa y radio medidos es un comparable legítimo en período, radio y temperatura. Sacarlo achicaría la población sin motivo.
+- **La densidad sale con la masa o el radio.** Es masa/volumen: si una de las dos se calculó, la densidad también.
+- **El score es un percentil, no el valor del modelo.** Dos Isolation Forest sobre distintas variables dan scores en escalas que no se pueden comparar. El percentil sí dice lo mismo en los dos: "más raro que el 99,5% de los planetas comparables". Bonus: un percentil se lee sin explicación, el "0,73" de antes no.
+- **Las variables que no se usaron no tienen z** (NaN, `null` en la API). La interfaz dice "calculada por el archivo · no se usa". Una barra en cero diría "típico", que es otra afirmación.
+- **La calidad deja de juzgar lo que no se usa.** El error, la falta de error y la densidad "imposible" de un valor calculado no dicen nada del score. Antes, una masa calculada con una incertidumbre grande podía mandar al planeta a "sospechoso".
+
+Alternativas descartadas:
+- **Sacar del producto los planetas con valores calculados.** Perdería 2875 planetas de tránsito sin masa medida, que son justamente los candidatos a que alguien les mida la masa.
+- **Imputar o modelar la masa.** Es lo que ya hizo el archivo, y es el problema.
+- **Un solo modelo con las 3 variables que todos tienen.** Tiraría la masa y la densidad de los 1698 que sí las tienen, que es donde está la física interesante (super-puffs, planetas muy densos).
+
+Costo, dicho de frente: un planeta con la masa calculada se compara en menos variables y puede ser raro en masa sin que el sistema lo sepa. Y el percentil 99 de un grupo de 4000 tiene más resolución que el de uno de 200. Tests: `tests/test_lenses.py`. Números: `reports/lenses.md`.
+
+**Bug encontrado en el camino:** `provenance()` comparaba columnas de tipo string contra un vacío, y eso da `NA`, no `False`. Funcionaba de casualidad mientras el resultado solo se usaba como máscara de pandas; al convertirlo a numpy explotó. Se corrigió en el origen con `fillna(False)`.
+
+### Listos para proponer: la masa medida
+
+Una recomendación para el JWST con la masa calculada es más débil de lo que parece. [Batalha et al. 2019](https://arxiv.org/abs/1910.00076) muestran que con la masa conocida a peor que ~50%, la incertidumbre de la masa domina lo que se puede inferir de la atmósfera (con ~20% domina la calidad del espectro). `observability` ahora marca `mass_ready` (masa medida con error relativo ≤ 50%) y ordena primero los listos, después por TSM. Los demás no desaparecen: quedan como "medir la masa antes", que también es información útil para quien planifica.
+
+Por qué 50% y no 20%: es el umbral para una primera caracterización, que es lo que pide una propuesta exploratoria. Es un parámetro con nombre (`MASS_PRECISION_READY`) y fuente; cambiarlo es una línea.
+
+### Etiquetas de contexto
+
+El score dice "raro"; las etiquetas dicen si esa rareza ya tiene nombre en la literatura (`context_tags` en `anomaly.py`):
+- **Masa de enana marrón**: más de 13 masas de Júpiter, el límite de quemado de deuterio que el IAU usa como línea de trabajo (Spiegel, Burrows & Milsom 2011). Se acepta msini porque es una masa mínima: si ya supera el límite, la real también.
+- **Período ultracorto**: menos de un día (Sanchis-Ojeda et al. 2014).
+- **Super-puff**: masa < 30 M⊕ y densidad < 0,3 g/cm³. Los umbrales varían en la literatura (hay quien usa 0,1); se eligió la definición de trabajo más común, que remite a Lee & Chiang 2016, y se dice.
+
+Solo con valores medidos: una masa calculada no puede hacer a un planeta "casi enana marrón". Son reglas fijas y testeadas (`tests/test_tags.py`), no algo que decida el LLM, por la misma razón que el score: lo que se afirma sobre un planeta tiene que poder auditarse.
+
+Qué mostraron: entre los gigantes, la mayoría del top tiene masa de enana marrón. Es un extremo real del catálogo, pero quien busca planetas raros probablemente quiera filtrarlos. Antes no había forma de verlo sin ir planeta por planeta.
+
 ---
 
 ## El grafo
 
 ### Estado
 
-`question`, `intent`, `confidence`, `filters`, `filters_failed`, `subset_size`, `attempts`, `relaxed`, `results`, `recommendations`, `kb_hits`, `kb_sources`, `answer`, `trace`.
+`question`, `intent`, `confidence`, `filters`, `filters_failed`, `subset_size`, `attempts`, `relaxed`, `results`, `suspects`, `recommendations`, `comparable` (cuántos se compararon en cada grupo de variables), `kb_hits`, `kb_sources`, `answer`, `trace`.
 
 Todo se persiste con el checkpointer de SQLite, así que **solo valores serializables**. En la v1 el estado guardaba DataFrames: con el checkpointer, todo análisis fallaba con `Type is not msgpack serializable: DataFrame`, así que desde la web nunca funcionaron ni el análisis ni el followup. Ahora `results` es el top 20 como lista de dicts y el subconjunto se recalcula desde los filtros cuando hace falta.
 
@@ -266,8 +327,8 @@ Todo se persiste con el checkpointer de SQLite, así que **solo valores serializ
 - **parse_filters**: salida estructurada (`FilterSpec`): cada condición es un intervalo `[low, high]` o una igualdad (`discoverymethod`). Pydantic valida columna, tipo y coherencia. Si no se puede interpretar → `cant_filter` (antes analizaba el catálogo entero sin avisar).
 - **query**: puro pandas.
 - **relax**: afloja la condición que es el cuello de botella (la que más planetas agrega si se saca, dado el resto) **10 percentiles del catálogo** por límite. Percentiles y no porcentaje porque las columnas tienen escalas muy distintas. Anota "antes → después". Las igualdades no se aflojan.
-- **score**: `analyze()`, el pipeline único de features, score, atribución y calidad.
-- **observability**: del top, recomienda los no sospechosos, sin observaciones JWST aprobadas y con TSM, ordenados por TSM con su percentil en el catálogo. No usa umbrales propios.
+- **score**: `analyze()`, el pipeline único de features, score, atribución, etiquetas y calidad, comparando cada planeta solo en lo medido. Si ningún grupo reúne 100 comparables, va a `insufficient` (`after_score`).
+- **observability**: del top, recomienda los no sospechosos, sin observaciones JWST aprobadas y con TSM. Primero los de masa medida (Batalha et al. 2019), después por TSM con su percentil en el catálogo.
 - **report**: la **lectura** que va arriba de la tabla (4 a 7 oraciones): qué se analizó, qué patrón explica la rareza (con el signo de cada variable), cuántos sospechosos quedaron aparte y la recomendación. Antes listaba los 5 primeros con todos sus números; desde que la interfaz muestra la tabla, repetirlos en prosa era ruido. Si Gemini falla, cae a una plantilla con los números.
 - **insufficient**: < 100 planetas y no queda nada que aflojar. Plantilla, sin LLM.
 - **followup**, **greeting**, **ask_user**, **cant_filter**.
@@ -275,6 +336,25 @@ Todo se persiste con el checkpointer de SQLite, así que **solo valores serializ
 ### El ciclo
 
 Después de `query`: si hay ≥ 100 planetas → `score`. Si hay menos y quedan intentos y algo que aflojar → `relax` → `query`. Si no → `insufficient`. **Nunca puntúa con datos insuficientes y nunca queda colgado.** (En la v1, al agotar los intentos iba a `score` igual: con 0 planetas crasheaba.)
+
+### El tramo determinista se puede correr solo: `/analyze`
+
+`build_analysis_graph()` compila `query → relax → score → observability` con las **mismas funciones y las mismas aristas condicionales** que el grafo completo, sin `route`, `parse_filters` ni `report`. Lo usa `POST /analyze`, que recibe filtros ya estructurados y validados con el mismo `Condition` de pydantic que se le exige al LLM.
+
+Por qué existe:
+- **El usuario no puede corregir lo que no ve.** Si el modelo entendió "rocoso" como radio ≤ 1,6 y el usuario quería ≤ 2, antes tenía que reformular la pregunta y esperar que el modelo acertara. Ahora edita el filtro.
+- **Sin clave de Gemini, la herramienta funciona.** Quien clone el repo (un entrevistador, por ejemplo) puede usar todo el análisis sin crédito.
+- **Reproducible:** `?f=[...]` en la URL abre ese análisis. Un link a una pregunta en lenguaje natural puede dar filtros distintos mañana; un link a filtros, no.
+
+El análisis editado se escribe en el thread de la conversación con `graph.update_state(..., as_node="report")`. Así, "¿por qué el primero es raro?" habla del análisis que el usuario está mirando y no del anterior (`test_seguimiento_ve_los_filtros_editados`). `as_node="report"` hace que el checkpoint quede como si el grafo hubiera terminado un análisis; la próxima pregunta arranca de `route` normalmente.
+
+### Agente, workflow o chatbot
+
+Pregunta de entrevista segura, con respuesta honesta: **es un workflow, no un agente**. Con la distinción de Anthropic en ["Building effective agents"](https://www.anthropic.com/engineering/building-effective-agents): en un workflow, el LLM y las herramientas siguen caminos definidos en código; en un agente, el LLM decide dinámicamente qué herramientas usar y cuándo terminó. Acá el LLM nunca elige el siguiente paso: clasifica, extrae filtros y redacta. Tampoco es un chatbot: un chatbot responde desde lo que sabe el modelo, y acá el modelo no aporta ni un dato.
+
+**¿Debería ser un agente?** Lo pensé en serio. El lugar donde la autonomía aportaría algo es la investigación: ver que el top está lleno de masas calculadas, decidir volver a correr sin ellas, comparar. Pero cada una de esas decisiones resultó ser una **regla fija y sabida de antemano**: compararse solo en lo medido, separar los sospechosos, etiquetar enanas marrones, exigir masa para recomendar. Una regla fija es mejor como código: se testea, no cambia entre corridas y no gasta crédito. Un agente que las "redescubriera" en cada pregunta sería más caro, menos predecible y más difícil de evaluar, para llegar al mismo lugar.
+
+Qué cambiaría la respuesta: preguntas abiertas que no se pueden escribir como filtros ("¿hay algún grupo de planetas raros que se parezcan entre sí?", "¿qué cambió en el catálogo desde el mes pasado?"), donde los pasos dependen de lo que se va encontrando. Ahí un agente con herramientas (`query`, `score`, `compare`) tendría sentido, con presupuesto de pasos y evaluaciones propias. Hoy no es el problema del usuario.
 
 ### Gemini: razonamiento mínimo
 
@@ -367,9 +447,11 @@ Línea de base de la v1 congelada en `reports/baseline_v1.json` (top 20 y fecha 
 ## Qué sigue
 
 - [ ] Escribir los 30 casos de `evals/cases.jsonl` y correr el evaluador.
-- [ ] Experimento: ranking con todos los planetas vs solo los medidos (con controles al azar del mismo tamaño).
+- [x] Experimento: ranking con todos los planetas vs solo los medidos (con controles al azar del mismo tamaño). Resultado y decisión arriba.
+- [ ] Un filtro de un clic para excluir objetos de más de 13 masas de Júpiter.
+- [ ] Probar si el usuario real es quien elige objetivos de seguimiento en tierra (velocidad radial), no solo quien pide el JWST.
 - [ ] Umbrales de TSM por tamaño de Kempton+2018 para que "recomendado" exija un mínimo de observabilidad.
 - [ ] Modelar la excentricidad solo entre los planetas que la tienen medida.
 - [ ] Mostrarle la herramienta a 3 a 5 personas que escriban propuestas y mirar qué hacen con la tabla.
 - [ ] Que las dos preguntas sugeridas al final de una explicación se puedan clickear.
-- [ ] Marcar en la tabla los planetas descubiertos por imagen directa: entre los gigantes calientes dominan el top por sus períodos enormes, y eso habla más del método que del planeta.
+- [x] Marcar qué clase de raro es cada planeta: etiquetas de enana marrón, período ultracorto y super-puff.
