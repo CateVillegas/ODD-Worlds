@@ -1,0 +1,172 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "8038cef",
+  "reps": 30,
+  "reference_trees": 2000,
+  "current_min_subset": 50,
+  "rows": [
+    {
+      "population": "catálogo completo (5736)",
+      "n": 20,
+      "k": 3,
+      "spearman_median": 0.91,
+      "spearman_p10": 0.83,
+      "top_overlap_median": 0.67,
+      "top_overlap_p10": 0.33
+    },
+    {
+      "population": "catálogo completo (5736)",
+      "n": 30,
+      "k": 3,
+      "spearman_median": 0.91,
+      "spearman_p10": 0.83,
+      "top_overlap_median": 0.67,
+      "top_overlap_p10": 0.33
+    },
+    {
+      "population": "catálogo completo (5736)",
+      "n": 50,
+      "k": 5,
+      "spearman_median": 0.96,
+      "spearman_p10": 0.91,
+      "top_overlap_median": 0.6,
+      "top_overlap_p10": 0.6
+    },
+    {
+      "population": "catálogo completo (5736)",
+      "n": 75,
+      "k": 8,
+      "spearman_median": 0.97,
+      "spearman_p10": 0.95,
+      "top_overlap_median": 0.75,
+      "top_overlap_p10": 0.62
+    },
+    {
+      "population": "catálogo completo (5736)",
+      "n": 100,
+      "k": 10,
+      "spearman_median": 0.98,
+      "spearman_p10": 0.96,
+      "top_overlap_median": 0.8,
+      "top_overlap_p10": 0.7
+    },
+    {
+      "population": "catálogo completo (5736)",
+      "n": 150,
+      "k": 15,
+      "spearman_median": 0.98,
+      "spearman_p10": 0.97,
+      "top_overlap_median": 0.87,
+      "top_overlap_p10": 0.73
+    },
+    {
+      "population": "catálogo completo (5736)",
+      "n": 200,
+      "k": 20,
+      "spearman_median": 0.98,
+      "spearman_p10": 0.97,
+      "top_overlap_median": 0.85,
+      "top_overlap_p10": 0.8
+    },
+    {
+      "population": "catálogo completo (5736)",
+      "n": 300,
+      "k": 30,
+      "spearman_median": 0.99,
+      "spearman_p10": 0.98,
+      "top_overlap_median": 0.87,
+      "top_overlap_p10": 0.83
+    },
+    {
+      "population": "catálogo completo (5736)",
+      "n": 500,
+      "k": 50,
+      "spearman_median": 0.99,
+      "spearman_p10": 0.99,
+      "top_overlap_median": 0.9,
+      "top_overlap_p10": 0.84
+    },
+    {
+      "population": "R ≤ 4 (3660)",
+      "n": 20,
+      "k": 3,
+      "spearman_median": 0.88,
+      "spearman_p10": 0.78,
+      "top_overlap_median": 0.67,
+      "top_overlap_p10": 0.33
+    },
+    {
+      "population": "R ≤ 4 (3660)",
+      "n": 30,
+      "k": 3,
+      "spearman_median": 0.93,
+      "spearman_p10": 0.84,
+      "top_overlap_median": 0.67,
+      "top_overlap_p10": 0.63
+    },
+    {
+      "population": "R ≤ 4 (3660)",
+      "n": 50,
+      "k": 5,
+      "spearman_median": 0.95,
+      "spearman_p10": 0.92,
+      "top_overlap_median": 0.8,
+      "top_overlap_p10": 0.6
+    },
+    {
+      "population": "R ≤ 4 (3660)",
+      "n": 75,
+      "k": 8,
+      "spearman_median": 0.95,
+      "spearman_p10": 0.91,
+      "top_overlap_median": 0.88,
+      "top_overlap_p10": 0.75
+    },
+    {
+      "population": "R ≤ 4 (3660)",
+      "n": 100,
+      "k": 10,
+      "spearman_median": 0.97,
+      "spearman_p10": 0.94,
+      "top_overlap_median": 0.85,
+      "top_overlap_p10": 0.7
+    },
+    {
+      "population": "R ≤ 4 (3660)",
+      "n": 150,
+      "k": 15,
+      "spearman_median": 0.98,
+      "spearman_p10": 0.96,
+      "top_overlap_median": 0.87,
+      "top_overlap_p10": 0.8
+    },
+    {
+      "population": "R ≤ 4 (3660)",
+      "n": 200,
+      "k": 20,
+      "spearman_median": 0.98,
+      "spearman_p10": 0.97,
+      "top_overlap_median": 0.9,
+      "top_overlap_p10": 0.8
+    },
+    {
+      "population": "R ≤ 4 (3660)",
+      "n": 300,
+      "k": 30,
+      "spearman_median": 0.99,
+      "spearman_p10": 0.97,
+      "top_overlap_median": 0.93,
+      "top_overlap_p10": 0.83
+    },
+    {
+      "population": "R ≤ 4 (3660)",
+      "n": 500,
+      "k": 50,
+      "spearman_median": 0.99,
+      "spearman_p10": 0.98,
+      "top_overlap_median": 0.92,
+      "top_overlap_p10": 0.88
+    }
+  ]
+}
