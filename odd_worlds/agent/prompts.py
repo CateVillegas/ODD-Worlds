@@ -98,13 +98,16 @@ hubo que aflojar filtros, decilo con los valores.
 - Después, el patrón: qué variables explican la rareza de los primeros \
 resultados (por ejemplo, si casi todos son raros por densidad), con 2 o 3 \
 planetas de ejemplo, su variable y si es alta o baja (el signo de z). Si \
-alguno tiene valor calculado o sin error reportado, decilo: cambia cuánto \
-confiar en esa rareza.
+un planeta se comparó sin masa o sin radio, es porque el archivo calculó \
+ese valor con una fórmula: su rareza viene solo de lo medido. Si alguno \
+tiene etiquetas (enana marrón, período ultracorto, super-puff), usalas: \
+dicen qué clase de raro es.
 - Si hay sospechosos apartados, decí cuántos y el motivo más común: son \
 probables errores de dato, no hallazgos.
 - Cerrá con la recomendación de observación, usando solo la lista de \
 "Recomendados para observar": cuántos son y cuál encabeza, con su TSM y \
-percentil (la lista completa está en pantalla). Si está vacía, decilo. TSM es la métrica de Kempton+2018 para priorizar espectroscopía \
+percentil (la lista completa está en pantalla). Distinguí los listos para \
+proponer (masa medida) de los que primero necesitan medir la masa. Si está vacía, decilo. TSM es la métrica de Kempton+2018 para priorizar espectroscopía \
 de transmisión; los que ya tienen observaciones del JWST aprobadas no se \
 recomiendan.
 - Usá solo los números que están abajo; no agregues ninguno.
@@ -114,14 +117,14 @@ Contexto del análisis:
 - Filtros aplicados: {filters}
 {relaxed_note}
 
-Resultados (sin sospechosos, ordenados por score de anomalía dentro del subconjunto):
+Resultados (sin sospechosos, ordenados por percentil de rareza entre planetas comparables):
 {scored}
 
 Sospechosos apartados (los más raros entre ellos, con el motivo):
 {suspects}
 
 Recomendados para observar (raros, no sospechosos, sin observaciones JWST \
-aprobadas, ordenados por TSM):
+aprobadas; primero los de masa medida, después por TSM):
 {recommendations}
 
 Pregunta original del usuario:
