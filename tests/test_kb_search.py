@@ -22,3 +22,26 @@ def test_tokenizer_saca_palabras_vacias_y_conserva_columnas():
     assert "pl_orbeccen" in toks and "excentricidad" in toks
     assert not {"qué", "es", "la", "de", "en", "los"} & set(toks)
     assert not {"the", "of", "and"} & set(search.tokenize("the mass of the planet and star"))
+
+
+class _FakeModel:
+    def encode(self, texts, normalize_embeddings=True):
+        return np.array([[1.0, 0.0]])
+
+
+def _fake_kb(monkeypatch, sections):
+    import pandas as pd
+    from rank_bm25 import BM25Okapi
+    chunks = pd.DataFrame({"source": ["d"] * len(sections), "section": sections,
+                           "text": [f"texto {i}" for i in range(len(sections))],
+                           "url": "u", "kind": "concepto"})
+    # Coseno decreciente en el orden de la lista.
+    vectors = np.array([[1.0 - 0.1 * i, 0.0] for i in range(len(sections))])
+    bm25 = BM25Okapi([search.tokenize(t) for t in chunks["text"]])
+    monkeypatch.setattr(search, "load", lambda: (chunks, vectors, bm25, _FakeModel()))
+
+
+def test_resultados_sin_secciones_repetidas(monkeypatch):
+    _fake_kb(monkeypatch, ["A", "A", "A", "B", "C", "D", "E", "F"])
+    hits = search.search("algo", k=5)
+    assert list(hits["section"]) == ["A", "B", "C", "D", "E"]

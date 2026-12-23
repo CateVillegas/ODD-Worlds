@@ -120,7 +120,11 @@ def search(query: str, k: int = 5, kind: str | None = None) -> pd.DataFrame:
     if kind:
         out = out[out["kind"] == kind]
 
-    return out.sort_values("score", ascending=False).head(k)
+    # Un resultado por sección: con fragmentos chicos, una sección larga
+    # aportaba varios pedazos casi iguales y ocupaba el top entero. Al LLM le
+    # sirve más ver k secciones distintas (se queda el mejor pedazo de cada una).
+    out = out.sort_values("score", ascending=False, kind="stable")
+    return out.drop_duplicates(subset=["source", "section"]).head(k)
 
 
 if __name__ == "__main__":
