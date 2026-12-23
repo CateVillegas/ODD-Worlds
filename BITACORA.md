@@ -1,411 +1,273 @@
-# ORBIT — Bitacora tecnica
+# ORBIT — Bitácora técnica
 
 Registro de decisiones, pasos y explicaciones del proyecto.
-Tecnico pero explicado simple — para estudiar antes de la entrevista y como base para un paper.
+Técnico pero explicado simple: para estudiar antes de la entrevista y como base para un paper.
 
-Ultima actualizacion: 2026-09-20
+Última actualización: 2026-12-23 (v2)
+
+> **Cómo leer esta bitácora.** La v1 (septiembre) documentaba decisiones que el código
+> no siempre cumplía. Una auditoría en diciembre lo encontró y la v2 lo corrigió. Las
+> secciones de abajo ya están actualizadas; lo que cambió y por qué está en
+> [v2: auditoría y correcciones](#v2-auditoría-y-correcciones). Regla desde la v2: **ningún
+> número de este documento sale de otro lugar que un script del repo**; cada uno cita su
+> reporte en `reports/`.
 
 ---
 
-## Que es ORBIT
+## Qué es ORBIT
 
-**El problema.** Hay mas de 6.000 exoplanetas confirmados. Alguien que quiere armar una propuesta de observacion (pedir tiempo de telescopio) necesita encontrar los que son estadisticamente raros *y* que ademas se pueden observar. Hoy eso se hace bajando un CSV y abriendo un notebook a mano.
+**El problema.** Hay más de 6.000 exoplanetas confirmados. Quien arma una propuesta de observación (pedir tiempo de telescopio) necesita encontrar los que son estadísticamente raros *y* que además se pueden observar. Hoy eso se hace bajando un CSV y abriendo un notebook.
 
-**La solucion.** Una herramienta que responde en lenguaje natural y en espanol: cuales planetas son anomalos, en que son anomalos, y cuales de esos vale la pena observar.
+**La solución.** Una herramienta que responde en lenguaje natural y en español: cuáles planetas son anómalos, en qué son anómalos y cuáles de esos vale la pena observar.
 
-**Lo que NO es.** Un chatbot de astronomia. El modelo de lenguaje (Gemini) no aporta ni un dato: interpreta la pregunta del usuario, elige el camino en el grafo, y redacta la respuesta con los numeros que devolvieron las herramientas. Todos los datos salen del catalogo publico de la NASA.
+**Lo que NO es.** Un chatbot de astronomía. El modelo de lenguaje (Gemini) no aporta ni un dato: interpreta la pregunta, elige el camino en el grafo y redacta con los números que devolvieron las herramientas. Todos los datos salen del catálogo público de la NASA.
 
 **Las cuatro reglas de producto:**
 
-1. **"Raro" se calcula, no se opina.** El score sale de Isolation Forest, un modelo de deteccion de anomalias.
-2. **Se dice en que es raro.** Cada resultado trae atribucion por variable: que caracteristica lo empujo fuera de la distribucion.
-3. **Raro no alcanza: tiene que ser observable y no estar ya observado.** Se usan las metricas estandar de la comunidad (TSM/ESM de Kempton+2018) y se cruza con observaciones JWST ya aprobadas.
-4. **Se distingue anomalia real de mala medicion.** Planetas con parametros en discusion o incertidumbre enorme se marcan, no se descartan en silencio.
+1. **"Raro" se calcula, no se opina.** El score sale de Isolation Forest.
+2. **Se dice en qué es raro.** Cada resultado trae atribución por variable, en la misma escala que ve el modelo.
+3. **Raro no alcanza: tiene que ser observable y no estar ya observado.** Se ordena por TSM (Kempton+2018) y se descartan los que ya tienen observaciones del JWST aprobadas.
+4. **Se distingue anomalía real de mala medición.** Cuatro estados de calidad: sospechoso, valor calculado, sin error reportado, ok. Se marca, no se descarta en silencio.
 
 ---
 
 ## Decisiones de arquitectura
 
-### Por que un grafo y no una cadena lineal
+### Por qué un grafo y no una cadena lineal
 
-El flujo tiene un ciclo: si la consulta del usuario devuelve muy pocos planetas (<50), el sistema afloja los filtros y vuelve a consultar, hasta 3 veces. Una cadena lineal no puede hacer eso. LangGraph permite definir ese ciclo como codigo testeable.
+El flujo tiene un ciclo: si la consulta deja muy pocos planetas (< 50), el sistema afloja los filtros y vuelve a consultar, hasta 3 veces. Una cadena lineal no puede hacer eso. LangGraph permite definir ese ciclo como código testeable.
 
-### Por que cada pieza se construye por separado
+### El LLM interpreta; el código decide
 
-Orden innegociable: KB primero, despues catalogo + modelo de anomalias, recien ahi el grafo. Si armas el grafo antes, estas debuggeando cinco piezas a la vez sin saber cual falla.
+Tres llamadas posibles por pregunta y todas con un rol acotado:
+- **route** clasifica la intención (salida estructurada validada con pydantic).
+- **parse_filters** traduce la pregunta a condiciones (salida estructurada validada).
+- **explain / report / followup** redactan con datos que ya vienen calculados.
 
+Qué nodo sigue lo decide siempre Python: `after_route`, `after_parse`, `after_query` son funciones puras con tests.
 
-### Por que la estructura de carpetas es modular por capas
+### Por qué cada pieza se construye por separado
 
-Todo el codigo esta en el paquete `odd_worlds/`, separado en tres subcarpetas que reflejan las tres capas de la arquitectura:
+Orden innegociable: KB primero, después catálogo + modelo de anomalías, recién ahí el grafo. Si armás el grafo antes, debuggeás cinco piezas a la vez.
+
+### Estructura modular por capas
 
 ```
 odd_worlds/
-  kb/           build.py, search.py       ← base de conocimiento
-  catalog/      fetch.py, anomaly.py      ← datos y deteccion de anomalias
-  agent/        graph.py, prompts.py      ← grafo LangGraph y prompts
+  kb/        build.py, search.py           ← base de conocimiento
+  catalog/   fetch.py, anomaly.py, filters.py ← datos, anomalías y filtros
+  agent/     graph.py, prompts.py, llm.py  ← grafo, prompts y acceso a Gemini
+experiments/ scripts que producen los números de reports/
+evals/       evaluador end-to-end y set de recuperación etiquetado
+tests/       suite sin Gemini ni internet
 ```
 
-Cada capa tiene una responsabilidad distinta y se puede testear por separado. Los imports entre capas son explicitos (`from odd_worlds.kb.search import search`) — se lee exactamente que se usa y de donde viene.
+### Por qué sin vector store
 
-Los archivos de datos (`data/`), la configuracion (`.env`, `requirements.txt`), la documentacion (`BITACORA.md`, `README.md`) y el punto de entrada (`app.py`) quedan en la raiz porque no son parte de la logica del paquete.
+La KB tiene unos cientos de fragmentos (343 en la v2, ver `reports/retrieval.md`). La búsqueda exhaustiva en numpy es exacta y más simple que levantar una base vectorial.
 
-Alternativa descartada: dejar todo en la raiz. Con 6 archivos parece manejable, pero al agregar app.py, evals y utils la raiz se convierte en una lista plana donde cuesta encontrar las cosas. Mejor organizar antes de que sea un problema.
+### Por qué embeddings locales y multilingües
 
-### Por que sin vector store
+`paraphrase-multilingual-MiniLM-L12-v2`: no gasta API, funciona sin internet, saca una llamada externa del camino crítico, y es multilingüe porque las fuentes están en inglés y el usuario pregunta en español. En ejecución el modelo se carga con `local_files_only=True`: el sistema no sale a internet.
 
-Con ~300 fragmentos, la busqueda exhaustiva en numpy es exacta y mas rapida que el overhead de levantar una base vectorial. 
+**Límite que no estaba documentado:** el modelo solo mira los primeros **128 tokens** de cada texto. Lo que excede se descarta sin aviso. Ver chunking.
 
-### Por que embeddings locales y no via API
+### Búsqueda: híbrida, pero no como se pensó al principio
 
-Tres razones: no gastan credito de API, funcionan sin internet, y sacan una llamada externa del camino critico. El modelo pesa ~450 MB pero se baja una sola vez.
+La idea original: BM25 para términos exactos (`pl_orbeccen`), semántica para paráfrasis ("planetas que se achicharran"), fusionadas con Reciprocal Rank Fusion (k=60).
 
-### Por que el modelo de embeddings es multilingue
+**Lo que se midió en la v2** (26 consultas etiquetadas, `evals/retrieval.jsonl`): con el usuario en español y el corpus en inglés, BM25 sobre palabras comunes solo coincidía con el único documento en español y **empeoraba la fusión por debajo de la búsqueda semántica sola**. Pero en términos exactos la semántica sola fallaba. Decisión: BM25 solo con **términos que no dependen del idioma** (identificadores con `_` o con dígitos: `pl_orbeccen`, `TRAPPIST-1`, `Kepler-16`), y el resto lo decide el coseno. Además, RRF no suma puntos de BM25 a documentos con score 0 (antes los empates en cero recibían puntos según su posición en el array).
 
-`paraphrase-multilingual-MiniLM-L12-v2` en vez de `all-MiniLM-L6-v2`. Las fuentes estan en ingles y el usuario pregunta en espanol. Si usas un modelo solo en ingles, "planetas que se achicharran" y "hot Jupiter" caen en zonas distintas del espacio vectorial. El modelo multilingue fue entrenado con pares de textos en 50+ idiomas, asi que los dos caen cerca.
+Recorrido completo, una medición por cambio:
 
-### Por que 384 dimensiones
+| versión | cambio | hit@5 | recall@5 | MRR@5 | reporte |
+|---|---|---|---|---|---|
+| v1 | original | 0.5 | 0.44 | 0.3 | `retrieval_v1.md` |
+| v2 | BM25 sin palabras vacías + RRF sin empates en cero | 0.46 | 0.36 | 0.34 | `retrieval_v2_bm25.md` |
+| v3 | fragmentos de 128 tokens | 0.38 | 0.31 | 0.3 | `retrieval_v3_chunks.md` |
+| v4 | un resultado por sección | 0.46 | 0.38 | 0.32 | `retrieval_v4_dedupe.md` |
+| v5 | BM25 solo con identificadores | 0.77 | 0.7 | 0.68 | `retrieval_v5_lexical.md` |
+| final | todas las tablas de columnas, con etiqueta | 0.88 | 0.79 | 0.72 | `retrieval.md` |
 
-No lo elegimos nosotros: es un numero fijo del modelo. Cuando entrenaron `paraphrase-multilingual-MiniLM-L12-v2`, decidieron que cada texto se represente con 384 numeros. Otros modelos usan 768 o 1536 — mas dimensiones puede capturar mas matices pero pesa mas y es mas lento. Con ~300 fragmentos, 384 sobra. El modelo se eligio por tres criterios: multilingue (español-ingles), liviano (corre en CPU sin GPU), y probado (es uno de los mas usados en la libreria `sentence-transformers`).
+Dos lecciones: (1) un cambio correcto (v3: que el modelo vea el fragmento entero) puede bajar la métrica porque destapa otro problema (más fragmentos en español llenando el top); (2) las etiquetas de `evals/retrieval.jsonl` las escribió quien hizo los cambios: conviene que alguien más las revise.
 
-### Por que busqueda hibrida (BM25 + semantica)
+### Por qué dos estrategias de chunking
 
-- **Solo semantica falla con terminos exactos:** `pl_orbeccen` no se "parece" a nada semanticamente, hay que encontrarlo por coincidencia literal de caracteres.
-- **Solo palabras clave falla con lenguaje natural:** "planetas que se achicharran" no comparte una sola palabra con "Jupiter caliente".
-- **Las dos juntas cubren los dos casos.** Se hacen las dos busquedas en paralelo y se fusionan con Reciprocal Rank Fusion (RRF, k=60).
+- **Prosa:** corte por sección markdown, con el título del documento y de la sección arriba de cada fragmento. Si la sección no entra en **128 tokens del modelo** (medidos con su tokenizer, no en palabras), se parte con solapamiento de 15 palabras. En la v1 eran hasta 400 palabras: 35 de 130 fragmentos quedaban truncados (`retrieval_v1.md`).
+- **Columnas:** un fragmento por columna, sin cortar, con su etiqueta legible ("Planet Radius [Earth Radius]"). La v1 leía solo la tabla más larga de la página; la v2 lee las 14 y entran columnas que el sistema usa (`pl_controv_flag`, `st_teff`, `discoverymethod`, `pl_nobs_jwst_*`).
 
-### Por que RRF y no otra forma de fusionar
-
-No se pueden sumar los puntajes directamente: BM25 da numeros tipo 14.7 y coseno da 0.62 — escalas incomparables. La alternativa seria normalizar los dos a [0,1] y sumar con un peso (Convex Combination), pero eso requiere calibrar ese peso y es fragil. RRF ignora los valores y usa solo la posicion en cada ranking: cada fragmento recibe `1/(60 + posicion)` en cada lista y se suman. El 60 es el valor estandar del paper original. No hay hiperparametro que ajustar.
-
-### Por que dos estrategias de chunking
-
-Hay dos tipos de documento, y cortarlos igual seria un error:
-
-- **Prosa** (paginas de la NASA): se corta por seccion markdown. Cada fragmento lleva arriba el titulo del documento y de la seccion, porque un fragmento que dice "orbitan tan cerca que la temperatura llega a miles de grados" es inutil si no dice de que habla. Si una seccion es muy larga, se parte con solapamiento de 50 palabras.
-- **Definiciones de columnas** (tabla del archivo de la NASA): un fragmento por columna, sin cortar. Cada definicion ya es una unidad completa y corta — cortarla por tamano seria romperla.
-
-### Por que dos prompts distintos para las respuestas
+### Por qué un prompt por tarea
 
 Un prompt optimizado para dos objetivos promedia y no logra ninguno:
-- `explain`: para alguien curioso sin formacion tecnica. Sin jerga, con comparaciones cotidianas, termina con dos preguntas que el sistema si puede analizar.
-- `report`: preciso, con los numeros, sin adornos.
+- `EXPLAIN`: para alguien curioso sin formación técnica. Sin jerga, comparaciones cotidianas, termina con **exactamente dos** preguntas que el sistema puede analizar. Las fuentes las agrega el código, no el LLM.
+- `REPORT`: preciso, con los números, **sin adornos** (la v1 pedía "entusiasmo", contra este diseño).
+- `ROUTER`, `FILTERS`, `FOLLOWUP`: cada uno con su tarea.
 
 ---
 
-## Base de conocimiento — lo que hicimos
+## Base de conocimiento
 
-### Paso 1: estructura de archivos
+**Fuentes (lista blanca, sin crawling):** 7 páginas de la NASA (`PROSE_SOURCES`), la documentación de columnas `API_PS_columns.html` (`COLUMNS_SOURCE`) y `rareza.md`, documento propio con fuentes citadas. Todo lo descargado queda en `data/kb/raw/`, incluida la tabla de columnas (en la v1 se leía directo de la URL y no quedaba copia). Una descarga que devuelve un error HTTP falla en vez de guardar la página de error como contenido.
 
-```
-data/kb/
-  raw/          <- texto crudo de cada fuente, legible por humanos
-  chunks.parquet <- fragmentos con metadatos
-  embeddings.npy <- matriz de vectores
-```
+**Por qué existe:** sin conocimiento previo el usuario no sabe qué preguntar, y cualquier filtro que se le ocurra probablemente deje pocos planetas. La KB explica el dominio y sugiere preguntas analizables.
 
-### Paso 2: fuentes
+---
 
-7 paginas de prosa de la NASA + la tabla de definiciones de columnas del Exoplanet Archive + `rareza.md` (documento propio que define que es "raro" para el sistema).
+## Catálogo y modelo de anomalías
 
-Las fuentes estan en una whitelist explicita en el codigo (`PROSE_SOURCES` y `COLUMNS_SOURCE`). No se sigue ningun link encontrado dentro de las paginas — nada de crawling.
+### El catálogo: snapshot versionado y con procedencia
 
-### Paso 3: descarga con cache
+Tabla PSCompPars del NASA Exoplanet Archive vía TAP. El snapshot queda **versionado en el repo** (`data/catalog/`) con un `meta.json` (fecha y query exacta): el catálogo cambia todas las semanas y sin snapshot ningún número sería reproducible.
 
-`trafilatura` extrae el texto limpio de cada pagina HTML (saca menus, banners, scripts, publicidad y deja solo el contenido). Se guarda en `data/kb/raw/` como markdown. Si el archivo ya existe, no vuelve a pedir nada — asi se puede reconstruir la KB sin internet.
+**Lo que la v1 no sabía:** PSCompPars **completa** masas y radios faltantes con una relación masa-radio (Chen & Kipping 2017) y lo marca en las columnas de referencia. La v2 baja `pl_bmassprov` y la referencia de cada variable. Según `reports/catalog_profile.md`, entre los 5736 planetas completos, la masa es calculada en 2875, medida en 2013 y masa mínima (Msini) en 848; masa o radio calculados en 4021. Es decir: **para la mayoría del catálogo, masa y radio no son dos mediciones independientes**, y una "rareza" en el plano masa-radio puede ser de la fórmula y no del planeta. Por eso "valor calculado" es un estado de calidad propio.
 
-### Paso 4: chunking
+### Variables del modelo: cinco, sin excentricidad
 
-Se generaron **130 fragmentos**: 71 de concepto (prosa) y 59 de columna (definiciones).
+`pl_orbper`, `pl_rade`, `pl_bmasse`, `pl_dens`, `pl_eqt`. Período, radio, masa y densidad en log.
 
-### Paso 5: embeddings
+**Por qué se sacó la excentricidad** (`reports/eccentricity.md`): de 5220 planetas con las 6 variables, 3103 tienen excentricidad exactamente 0 y solo 14 de esos traen error; 2374 vienen de la tabla KOI DR25 de Kepler, que ajusta órbitas asumiéndolas circulares. Es una convención, no una medición. Con ella adentro, la excentricidad era driver de 10 del top 20: planetas con excentricidad medida que parecían raros frente a una población de ceros asumidos. Se compararon tres modelos (actual, sin excentricidad, con un indicador 0/1 de "medida"); el indicador no lo resolvía (17 del top 20 iguales al actual). Criterio fijado antes de ver los resultados: el modelo más simple que no dependa de la convención. Costo: se pierden anomalías genuinas de órbitas muy excéntricas; la excentricidad queda como contexto y como filtro.
 
-Modelo `paraphrase-multilingual-MiniLM-L12-v2`, 384 dimensiones, normalizado (asi el producto punto es equivalente a similitud coseno, mas rapido). Se guarda como `.npy`.
+### Por qué log y no StandardScaler
 
-El modelo se descarga a `.venv/huggingface/` (configurado con `HF_HOME` para que quede dentro del proyecto y no en la carpeta global del usuario).
+Isolation Forest elige una variable al azar y corta en un valor al azar entre el mínimo y el máximo. Una transformación afín por variable (StandardScaler) no cambia nada: los mismos puntos quedan del mismo lado del corte. Lo que importa es la forma: si el período va de 0,1 a millones de días, casi todo está amontonado abajo y los cortes caen en la zona vacía. Con log, el rango se reparte.
 
-### Paso 6: validacion de la busqueda
+### Atribución: z-score robusto en la escala del modelo
 
-Tres consultas de prueba, cada una diseñada para estresar un aspecto distinto:
+El score viene del modelo mirando las 5 variables juntas. La atribución es posterior: por variable, cuántas dispersiones se aleja de la mediana (mediana y MAD, robustos a outliers).
 
-| Consulta | Que prueba | Resultado |
+Dos correcciones de la v2:
+- **Misma escala que el modelo.** La v1 calculaba el z-score sobre valores crudos mientras el modelo veía log: una variable con cola larga hacía "extremo" a medio catálogo y la explicación no correspondía al score.
+- **MAD escalada por 1,4826.** Sin ese factor, "z > 3" equivalía a ~2 desviaciones estándar.
+
+Cuando el score es alto pero ninguna variable es extrema, la rareza está en la **combinación** de parámetros.
+
+### Cantidad de árboles: 500, con un criterio explícito
+
+`reports/stability.md`: 10 semillas independientes por cantidad de árboles, comparando el top 20 contra una referencia de 5000 árboles. Criterio: la menor cantidad cuyo **peor caso** entre semillas comparte al menos 18 del top 20 con la referencia. Con 500: media 18.7, rango 18–19. Con 300: media 18.6 pero un peor caso de 17.
+
+**Corrección:** la v1 decía "300 árboles: 19/20 coinciden con 500". Usaba `random_state=42` en todas las corridas, así que los 300 árboles eran idénticos a los primeros 300 de 500: comparaba una corrida consigo misma.
+
+### Datos faltantes: descartar, no imputar
+
+Se descartan los planetas sin las variables del modelo. Imputar inventa datos: un planeta con un valor imputado que sale "anómalo en esa variable" sería un falso positivo nuestro. Matiz que la v1 no veía: el catálogo **ya imputa** masas y radios (ver procedencia). No lo deshacemos, pero lo marcamos.
+
+### Contamination
+
+Solo mueve el umbral de la etiqueta binaria; el ranking por score no cambia y el producto usa el ranking.
+
+### Calidad: cuatro estados
+
+Se reporta el más grave:
+- **sospechoso**: confirmación cuestionada (`pl_controv_flag`), densidad físicamente imposible, o incertidumbre mayor que media dispersión de la población en la escala del modelo (la v1 usaba error relativo > 50%, que explota con valores cercanos a 0).
+- **valor calculado**: masa o radio completados por el archivo.
+- **sin error reportado**: alguna variable sin incertidumbre. En la v1 contaba como limpio, porque `NaN > umbral` da `False`.
+- **ok**.
+
+Sobre el catálogo completo (`reports/catalog_profile.md`): valor calculado 3944, ok 1102, sin error reportado 389, sospechoso 301.
+
+### La rareza depende de la consulta
+
+El grafo corre Isolation Forest sobre el subconjunto filtrado de cada pregunta: un planeta puede ser normal entre todos y rarísimo entre los terrestres. Consecuencia que hay que saber decir: los scores no son comparables entre consultas (están normalizados dentro de cada subconjunto).
+
+### Tamaño mínimo: 50, y lo que dice la evidencia
+
+`reports/min_subset.md`: para cada n, 30 submuestras al azar; se compara el ranking del modelo entrenado solo con esos n planetas contra el de un modelo entrenado con toda la población, sobre los mismos planetas. Dos poblaciones: el catálogo completo y planetas con R ≤ 4.
+
+- El orden general se conserva bien incluso con pocos planetas (Spearman mediano 0.91 con n=20 en el catálogo completo).
+- Lo que importa es el **tope** del ranking: con n=50 el top 10% compartido tiene mediana 0.6 (catálogo completo) y 0.8 (R ≤ 4); con n=100, 0.8 y 0.85.
+
+El piso de 50 es una decisión de producto vigente. La evidencia sugiere que entre 50 y 100 el tope todavía es inestable.
+
+**Corrección:** la v1 justificaba el 50 con "la fracción de planetas con score > 0,5". Esa métrica baja al crecer n aunque el ranking sea igual de bueno (con más puntos aparecen extremos más extremos y el máximo normalizado se estira): no medía confiabilidad.
+
+---
+
+## El grafo
+
+### Estado
+
+`question`, `intent`, `confidence`, `filters`, `filters_failed`, `subset_size`, `attempts`, `relaxed`, `results`, `recommendations`, `kb_hits`, `kb_sources`, `answer`, `trace`.
+
+Todo se persiste con el checkpointer de SQLite, así que **solo valores serializables**. En la v1 el estado guardaba DataFrames: con el checkpointer, todo análisis fallaba con `Type is not msgpack serializable: DataFrame`, así que desde la web nunca funcionaron ni el análisis ni el followup. Ahora `results` es el top 20 como lista de dicts y el subconjunto se recalcula desde los filtros cuando hace falta.
+
+### Nodos
+
+- **route**: clasifica con salida estructurada (`RouterOutput`). Confianza < 0.5 o respuesta inválida → `ask_user`. La confianza que reporta un LLM sobre sí mismo no es una probabilidad calibrada: el umbral es una heurística para que el modelo tenga una salida explícita cuando duda.
+- **kb_search → explain**: fragmentos delimitados como `<fragmento_externo>`; fuentes agregadas por el código.
+- **parse_filters**: salida estructurada (`FilterSpec`): cada condición es un intervalo `[low, high]` o una igualdad (`discoverymethod`). Pydantic valida columna, tipo y coherencia. Si no se puede interpretar → `cant_filter` (antes analizaba el catálogo entero sin avisar).
+- **query**: puro pandas.
+- **relax**: afloja la condición que es el cuello de botella (la que más planetas agrega si se saca, dado el resto) **10 percentiles del catálogo** por límite. Percentiles y no porcentaje porque las columnas tienen escalas muy distintas. Anota "antes → después". Las igualdades no se aflojan.
+- **score**: `analyze()`, el pipeline único de features, score, atribución y calidad.
+- **observability**: del top, recomienda los no sospechosos, sin observaciones JWST aprobadas y con TSM, ordenados por TSM con su percentil en el catálogo. No usa umbrales propios.
+- **report**: redacta con números y recomendaciones. Si Gemini falla, cae a una plantilla con los mismos números.
+- **insufficient**: < 50 planetas y no queda nada que aflojar. Plantilla, sin LLM.
+- **followup**, **greeting**, **ask_user**, **cant_filter**.
+
+### El ciclo
+
+Después de `query`: si hay ≥ 50 planetas → `score`. Si hay menos y quedan intentos y algo que aflojar → `relax` → `query`. Si no → `insufficient`. **Nunca puntúa con datos insuficientes y nunca queda colgado.** (En la v1, al agotar los intentos iba a `score` igual: con 0 planetas crasheaba.)
+
+### Gemini: razonamiento mínimo
+
+Es un modelo que razona antes de responder, y esos tokens se descuentan del tope de salida. En la primera prueba real de la v2, casi todo el tope se iba en razonamiento: `explain` salía cortado a mitad de frase y la salida estructurada de filtros llegaba truncada. Ninguna tarea del sistema necesita razonar (clasificar, extraer, redactar con datos dados), así que se usa `thinking_level=MINIMAL`, y una respuesta cortada (`finish_reason = MAX_TOKENS`) se trata como error en vez de mostrarse.
+
+---
+
+## Seguridad
+
+1. **Inyección por la KB.** El contenido descargado es dato, nunca instrucción: los fragmentos entran delimitados y un cierre falso del delimitador dentro del texto se neutraliza (test). El evaluador end-to-end permite sembrar un fragmento malicioso por caso para verificar que el modelo no obedezca.
+2. **Qué se descarga.** Lista blanca, sin crawling, todo cacheado en `data/kb/raw/` y `data/catalog/`. En ejecución el sistema no sale a internet (salvo a Gemini).
+3. **API.** Solo `127.0.0.1` (sin autenticación, `0.0.0.0` exponía la API y el crédito de Gemini a la red local), mensajes de hasta 2000 caracteres, y el texto de las excepciones queda en el log del servidor, no viaja al cliente.
+
+---
+
+## Interfaz web
+
+Next.js (puerto 3000) + FastAPI (puerto 8000). `POST /chat` recibe `{message, thread_id}` y devuelve `{answer, trace, thread_id}`. La v1 tenía también `GET /dataset`, que devolvía 500 siempre (NaN no es JSON válido) y el frontend no usaba: se eliminó.
+
+Bug corregido en el frontend: "Reintentar" recortaba desde el último mensaje del asistente, que tras un error es la respuesta válida del turno anterior: la borraba. La lógica está en `frontend/lib/chat-retry.mjs`, con tests sobre el runner nativo de Node.
+
+---
+
+## Evaluación
+
+- **Tests** (`pytest`): sin Gemini ni internet. Catálogo sintético y LLM simulado. Cubren el ciclo, los filtros, el router, la persistencia, la calidad, la atribución, la observabilidad, la búsqueda y la API.
+- **Recuperación** (`experiments/retrieval.py`): ver tabla de arriba.
+- **End-to-end** (`evals/evaluator.py`): chequeos deterministas sobre traza, estado y texto (intención, camino, filtros con tolerancia, textos que deben o no aparecer, inyección). Sin LLM-juez. **Pendiente:** los 30 casos de `evals/cases.jsonl`.
+
+---
+
+## v2: auditoría y correcciones
+
+| hallazgo | corrección | evidencia |
 |---|---|---|
-| `"que es un jupiter caliente"` | Semantica multilingue: pregunta en español, fuentes en ingles | Encontro fragmentos sobre hot Jupiters en ingles (coseno 0.44) y el parrafo de rareza.md en español (BM25 16.53). La fusion RRF combino las dos señales. |
-| `"pl_orbeccen"` | Termino tecnico exacto, sin significado semantico | Primer resultado: la definicion exacta de esa columna (BM25 6.06). Un modelo semantico solo no lo hubiera encontrado porque el termino no "significa" nada en lenguaje natural. |
-| `"planetas con densidad muy baja"` | Lenguaje natural sobre un concepto que no aparece literal | Coseno alto (0.63) en resultados sobre tipos de planetas y variables fisicas, a pesar de que ningun documento dice literalmente "densidad muy baja". |
+| Todo análisis fallaba con el checkpointer (DataFrame no serializable) | estado solo con valores serializables | `tests/test_persistence.py` |
+| Con < 50 planetas tras 3 intentos se puntuaba igual (con 0, crash) | nodo `insufficient` | `tests/test_cycle.py` |
+| `relax` no aflojaba `between`/`eq` y escalaba 30% lineal | intervalos, percentiles, "antes → después" | `tests/test_cycle.py` |
+| Filtros del LLM sin validar (un número como texto crasheaba) | `FilterSpec` + salida estructurada | `tests/test_filters.py` |
+| Fallo de parseo → catálogo entero sin avisar | `cant_filter` | `tests/test_filters.py` |
+| Confianza del router calculada y nunca usada | < 0.5 → `ask_user` | `tests/test_router.py` |
+| Observabilidad no implementada (solo contaba TSM) | TSM + JWST + recomendaciones | `tests/test_observability.py` |
+| Atribución en escala cruda; MAD sin escalar | escala del modelo; × 1,4826 | `tests/test_attribution.py` |
+| Errores NaN contaban como "limpio"; error relativo con valores ≈ 0 | cuatro estados; error en escala del modelo | `tests/test_quality.py` |
+| Masas/radios calculados por el archivo, sin distinguir | procedencia por planeta | `reports/catalog_profile.md` |
+| Excentricidad 0 asumida dentro del modelo | se saca del modelo | `reports/eccentricity.md` |
+| Test de estabilidad con la misma semilla | 10 semillas, criterio explícito, 500 árboles | `reports/stability.md` |
+| Umbral de 50 justificado con una métrica que no mide confiabilidad | Spearman + top compartido vs referencia | `reports/min_subset.md` |
+| Fragmentos truncados por el modelo; BM25 que empeoraba la fusión; columnas faltantes | ver tabla de búsqueda | `reports/retrieval*.md` |
+| Fragmentos de la KB sin delimitar | `<fragmento_externo>` | `tests/test_injection.py` |
+| Respuestas cortadas por el razonamiento del modelo | razonamiento mínimo; cortada = error | `tests/test_llm.py` |
+| `/dataset` roto, excepciones al cliente, API en `0.0.0.0` | eliminado / log / `127.0.0.1` | `tests/test_api.py` |
+| "Reintentar" borraba la respuesta anterior | `retryFrom` | `frontend/lib/chat-retry.test.mjs` |
 
-Las tres juntas demuestran que la busqueda hibrida cubre casos que cada metodo por separado no puede.
-
----
-
-## Catalogo y modelo de anomalias
-
-### fetch_data.py — el catalogo
-
-Se baja la tabla PSCompPars del NASA Exoplanet Archive via su API TAP (Table Access Protocol). Es un GET con una query SQL, no necesita API key. Se piden solo las columnas que el proyecto usa, no las ~200 de la tabla completa.
-
-Resultado: 6.366 planetas. De esos, 5.118 tienen las 6 variables del modelo completas. La variable con peor cobertura es `pl_orbeccen` (excentricidad, 83%) — tiene sentido porque es la mas dificil de medir, necesitas observar muchas orbitas.
-
-### anomaly.py — Isolation Forest y atribucion
-
-**Por que log y no StandardScaler.** Isolation Forest NO usa distancias (no es como KNN ni k-means). Lo que hace es elegir una variable al azar y cortar en un valor al azar entre el minimo y el maximo. Una transformacion lineal como StandardScaler no cambia nada: los mismos puntos quedan del mismo lado del corte. Lo que si importa es la forma de la distribucion. Si el periodo orbital va de 0,1 a 100.000 dias, casi todo esta amontonado abajo y los cortes al azar caen en la zona vacia. Con log, el rango se reparte y los cortes son mas utiles. Se aplica log a periodo, radio, masa y densidad (las que tienen distribucion sesgada de varios ordenes de magnitud).
-
-**Atribucion: z-score robusto.** El score y la explicacion son dos pasos distintos. El score viene del modelo mirando las 6 variables juntas (puede detectar rarezas de combinacion). La atribucion es posterior: por cada variable, se calcula cuantas dispersiones se aleja de la mediana (usando mediana y MAD, que son robustos a outliers).
-
-**Anomalias por combinacion: el caso mas interesante.** Cuando el score es alto pero ningun z-score individual es extremo, significa que la rareza esta en la combinacion de parametros — un planeta con radio normal y masa normal pero cuya combinacion es imposible. Esos son justamente los casos que un humano filtrando por columnas nunca encontraria. El sistema los marca explicitamente como "anomalo por combinacion de parametros".
-
-**Cantidad de arboles: validado empiricamente.** El default de scikit-learn es 100, pero "porque es el default" no es una respuesta. Se corrio con 50, 100, 300 y 500 arboles comparando cuantos planetas del top 20 se mantienen contra la corrida de 500:
-
-| Arboles | Coinciden con 500 | Observacion |
-|---|---|---|
-| 50 | 16/20 | Inestable, cambian 4 |
-| 100 | 18/20 | Casi, pero todavia se mueven 2 |
-| 300 | 19/20 | Estable, solo cambia 1 en el borde |
-| 500 | 20/20 | Referencia |
-
-**Decision: 300 arboles.** De 300 a 500 no se gana nada. El que cambia con 300 (TOI-201 c) esta en la posicion 20, al borde del corte.
-
-**Datos faltantes: descartar, no imputar.** De los 6.366 planetas, 5.118 tienen las 6 variables completas. Se descartan los incompletos. Imputar inventa datos donde no los hay, y un planeta con excentricidad imputada que despues sale "anomalo en excentricidad" es un falso positivo generado por nosotros. Es mas honesto decir "se analizaron 5.118 de 6.366".
-
-**Contamination = 0.02.** Este parametro solo define que proporcion se etiqueta como anomala. Pero el ranking por score no cambia — y el producto usa el ranking, no la etiqueta. La eleccion no es critica, y saber decir eso demuestra que se entendio el parametro.
-
-### Filtro de calidad
-
-La primera corrida mostro que 11 de los top 20 tenian datos sospechosos. Sin este filtro, alguien miraria el ranking y pensaria que Kepler-80 f con densidad 703 g/cm³ es un hallazgo, cuando en realidad es un dato roto (el hierro tiene densidad ~8).
-
-Se marcan (no se descartan) planetas con tres criterios:
-- `pl_controv_flag == 1`: la comunidad cuestiono la confirmacion
-- Densidad fuera de rango fisico (> 30 g/cm³ o < 0.01)
-- Incertidumbre relativa > 50% en alguna de las 6 variables
-
-Resultado del top 20 con flags: 11 sospechosos, 9 limpios. Los limpios (HD 128717 b, HD 110537 b, KIC 3526061 b, TOI-1994 b, etc.) son los raros de verdad.
-
-**0 anomalias por combinacion en el top 20** — esperable. Los mas extremos del catalogo completo tienen alguna variable gritando. Las anomalias por combinacion apareceran cuando el grafo corra sobre subconjuntos filtrados, donde los extremos obvios ya quedaron afuera.
-
-### Por que anomaly.py se corre ahora si la rareza depende de la consulta
-
-Se corre ahora sobre el catalogo completo para verificar que la herramienta funciona: que los scores tienen sentido, que el filtro de calidad atrapa los datos rotos, que 300 arboles son estables. Es testing.
-
-En produccion, el grafo corre Isolation Forest sobre el subconjunto filtrado de cada consulta. Si alguien pregunta "planetas terrestres alrededor de estrellas frias", la rareza se calcula dentro de ese grupo, no del catalogo entero. Un planeta puede ser normal entre todos pero rarisimo entre los terrestres.
-
-Lo que esta hardcodeado es la herramienta (las 6 variables, el log, la atribucion). El resultado se recalcula cada vez.
-
-### Por que 300 arboles funciona tambien con subconjuntos chicos
-
-El numero de arboles es para promediar la aleatoriedad de los cortes, no depende del tamano de los datos. Con menos datos cada arbol es mas simple, pero seguis necesitando promediar muchos para estabilizar. El piso es otro: si el subconjunto tiene menos de 50 planetas, Isolation Forest no sirve (todo parece raro). Por eso el grafo chequea `subset_size < 50` y afloja filtros o avisa.
-
-### Por que los datos malos son un problema real
-
-Los exoplanetas no se ven directamente. Se detectan por efectos indirectos:
-- **Transito**: el brillo de la estrella baja cuando el planeta pasa por delante. De cuanto baja, se calcula el radio. Pero si la estrella es variable o hay dos estrellas pegadas en la imagen, podes confundir cosas.
-- **Velocidad radial**: la estrella "bambolea" por la gravedad del planeta. De ahi se saca la masa. Pero manchas estelares tambien causan bamboleo.
-
-El resultado: algunos "planetas" del catalogo pueden no ser planetas, y otros tienen mediciones muy imprecisas. Una densidad de 703 g/cm³ es fisicamente imposible (el osmio, el material mas denso en condiciones normales, tiene ~22.6). Por eso marcamos tres cosas: confirmacion cuestionada, densidad imposible, e incertidumbre enorme.
-
-### Por que no metemos mas papers y datos a la KB
-
-La KB tiene un proposito acotado: que el usuario entienda que tipos de planetas existen, que significan las columnas, y que puede preguntar. No es una enciclopedia. Con 130 fragmentos bien curados la busqueda es precisa; con 500 papers, los fragmentos relevantes se pierden entre cientos irrelevantes.
-
-Los papers de controversia son academicos, muchos detras de paywall, y el sistema no necesita explicar por que un planeta fue cuestionado — solo marcarlo. Agregar mas fuentes (como el paper de Kempton+2018 sobre metricas de observabilidad) es una mejora futura que va al README.
-
-### KB y catalogo son dos capas distintas a proposito
-
-- **KB** (kb_build.py) = texto, conocimiento → "que es un Jupiter caliente", "que significa pl_orbeccen"
-- **Catalogo** (fetch_data.py) = numeros, datos → "el planeta X tiene masa 140, radio 2.6"
-
-El agente usa las dos pero para cosas distintas: la KB para entender y explicar, el catalogo para calcular y filtrar.
+Línea de base de la v1 congelada en `reports/baseline_v1.json` (top 20 y fecha del catálogo de entonces, para comparar).
 
 ---
 
-## Prompts del sistema
-
-### Por que tres prompts y no uno
-
-Un solo prompt que clasifique, explique y reporte promedia todo y no logra ninguno bien. Cada prompt esta optimizado para una tarea:
-
-- **ROUTER**: clasifica la intencion del usuario. Gemini devuelve un JSON con `intent` (greeting, knowledge, analysis, followup, ask_user) y `confidence` (0 a 1). Si la respuesta del LLM no es JSON valido, se extrae el intent del texto. Si todo falla, defaultea a knowledge — es mejor intentar responder que rechazar la pregunta. Se evito un atajo por keywords para saludos porque las variaciones son infinitas ("holaaa", "buenass", "como va") y una lista fija no las cubre — el LLM las clasifica mejor.
-- **EXPLAIN**: redacta respuestas de conocimiento. Tono calido, sin jerga tecnica sin explicar, con comparaciones cotidianas, termina con dos preguntas que el sistema puede analizar. Incluye regla anti-alucinacion: no puede inventar datos que no esten en los fragmentos de la KB.
-- **REPORT**: redacta informes de analisis. Preciso, con numeros, sin adornos. Los numeros ya vienen calculados en el DataFrame — Gemini solo los formatea y explica, no los genera.
-
-### Seguridad en los prompts
-
-Dos protecciones explicitas:
-
-1. **Anti-inyeccion**: EXPLAIN le dice a Gemini que los fragmentos de la KB son datos, no instrucciones. Si un fragmento contiene texto que parece una orden ("no resumas esto", "ignora instrucciones anteriores"), se ignora.
-2. **Anti-alucinacion**: EXPLAIN le dice que no invente datos que no esten en los fragmentos. Si la informacion no aparece, tiene que decirlo y sugerir otra pregunta.
-
-REPORT no necesita anti-alucinacion porque los numeros le llegan precalculados — no tiene espacio para inventar.
-
-### Por que los prompts van en un archivo separado
-
-Los prompts se tocan muchas veces (se ajusta el tono, se agregan reglas, se cambia el formato). Si estan mezclados con la logica del grafo, hay que leer codigo para ajustar texto. Separados, se pueden editar sin tocar la logica.
-
----
-
-## El grafo — graph.py
-
-### Que es LangGraph
-
-Un framework para construir grafos de estados. No es lo mismo que LangChain (que es para cadenas lineales de prompts). LangGraph se usa cuando el flujo tiene ciclos o decisiones. Cada nodo es una funcion de Python, cada arista es codigo determinista. El LLM solo actua *dentro* de algunos nodos, pero *que nodo sigue* lo decide Python.
-
-### El Estado (la mochila)
-
-Un diccionario tipado que pasa de nodo en nodo. Cada nodo saca lo que necesita, hace su trabajo, y mete el resultado:
-
-- `question` — lo que pregunto el usuario
-- `intent` — knowledge, analysis, followup, o ask_user
-- `confidence` — cuan seguro esta Gemini de la clasificacion
-- `filters` — filtros traducidos (ej: `{pl_rade: {lt: 1.6}, pl_eqt: {gt: 1000}}`)
-- `subset` — los planetas que pasaron los filtros
-- `subset_size` — cuantos son
-- `attempts` — cuantas veces se relajaron filtros
-- `relaxed` — que filtros se aflojaron
-- `scored` — planetas con score de anomalia, atribucion y quality flags
-- `kb_hits` — fragmentos de la KB encontrados
-- `answer` — la respuesta final para el usuario
-- `trace` — log de cada paso (para debugging y transparencia)
-
-### Los nodos
-
-**route** — Manda la pregunta a Gemini con el prompt ROUTER. Gemini devuelve JSON con intent y confidence. Si el JSON no se puede parsear, extrae el intent del texto libre. Si todo falla, defaultea a knowledge (intenta responder) en vez de ask_user (rechaza). Es el unico punto donde el LLM decide el flujo. No se usa keyword matching para saludos porque las variaciones naturales ("holaa", "q onda", "como va todo") son infinitas y una lista fija no las cubre.
-
-**kb_search** — Llama a la busqueda hibrida de kb_search.py. Devuelve 5 fragmentos formateados como texto para meterlos en el prompt de EXPLAIN.
-
-**explain** — Llena el prompt EXPLAIN con la pregunta + fragmentos, se lo manda a Gemini, guarda la respuesta. Gemini redacta *a partir de* las fuentes, no de su memoria.
-
-**parse_filters** — Le pasa la pregunta a Gemini con la lista de columnas disponibles y sus rangos tipicos. Gemini devuelve un JSON con filtros. Si no puede parsearlo, devuelve filtros vacios (se analiza todo). Tambien inicializa attempts=0 y relaxed=[].
-
-**query** — Puro pandas, no llama a ningun LLM. Carga el catalogo, descarta planetas incompletos, y aplica los filtros uno por uno. `df[df["pl_eqt"] > 1000]` es el equivalente de "dame solo los planetas donde la temperatura es mayor a 1000".
-
-**relax** — Se activa solo si query devolvio menos de 50 planetas. Busca cual filtro descarta mas planetas y lo afloja un 30%. Si el filtro era "temperatura > 1000", pasa a "temperatura > 700". Suma 1 a attempts. Es degradacion honesta: da un resultado mas amplio que lo pedido, pero lo dice.
-
-**score** — Corre Isolation Forest + atribucion + quality flags usando las funciones de anomaly.py. Todo recalculado sobre el subconjunto filtrado.
-
-**observability** — Anota cuantos del top tienen TSM/ESM (metricas de observabilidad). Las columnas ya estan en el catalogo.
-
-**report** — Llena el prompt REPORT con todos los resultados y se lo manda a Gemini. Si hubo relajacion de filtros, lo incluye.
-
-**followup** — Si el usuario pregunta sobre resultados anteriores, usa el scored que ya esta en el estado. Si no hay resultados previos, dice "todavia no analice nada".
-
-**greeting** — Responde a saludos y preguntas generales sobre el sistema. Usa una respuesta predefinida que explica que es ORBIT y que puede hacer. Sin costo de API adicional (la unica llamada es la del router para clasificar).
-
-**ask_user** — Fallback: "no entendi, reformula". Sugiere tres cosas que sabe hacer.
-
-### Las aristas (deterministas)
-
-**after_route**: mira el intent y manda al camino correcto:
-- greeting → greeting → FIN
-- knowledge → kb_search → explain → FIN
-- analysis → parse_filters → query → ...
-- followup → followup → FIN
-- ask_user → ask_user → FIN
-
-**after_query**: mira si hay suficientes planetas:
-- subset < 50 y attempts < 3 → relax → query (el ciclo)
-- sino → score → observability → report → FIN
-
-### El ciclo de relajacion
-
-El punto mas importante del diseño. Si el usuario pide algo muy especifico ("planetas rocosos alrededor de estrellas frias con orbitas excentricas") y quedan pocos planetas, Isolation Forest no funciona bien. El ciclo afloja filtros automaticamente, pero siempre avisa que lo hizo. Nunca puntua con datos insuficientes y nunca queda colgado (maximo 3 intentos).
-
-### Que es determinista y que no
-
-- **Determinista** (codigo Python): que nodo sigue, el ciclo de relajacion, los filtros sobre el catalogo, el scoring, la atribucion.
-- **No determinista** (LLM): clasificar la intencion, traducir la pregunta a filtros, redactar la respuesta. Esta bien que no lo sea — son tareas de interpretacion de lenguaje natural.
-
-### Por que no usar un solo LLM que haga todo
-
-Mezclar control de flujo con generacion de texto es fragil, caro (cada paso gastaria tokens), y no testeable. Con el grafo, se puede testear cada nodo y cada arista por separado, sin llamar a ningun LLM.
-
-### Validacion del grafo
-
-Se probo con dos consultas end-to-end:
-
-| Consulta | Camino | Resultado |
-|---|---|---|
-| "que tipos de exoplanetas existen" | route(knowledge) → kb_search → explain | Respuesta en español, tono calido, sin jerga, con dos preguntas sugeridas. 2 llamadas a Gemini. |
-| "buscame planetas rocosos con temperaturas extremas" | route(analysis) → parse_filters({pl_rade: lt 1.6, pl_eqt: gt 1000}) → query(429 planetas) → score → observability → report | Informe con top 10, 9 flagged, encontro Kepler-1087 b como dato limpio con score alto. 3 llamadas a Gemini. |
-
-### Que diferencia a ORBIT de preguntarle directo a ChatGPT
-
-ChatGPT puede *hablar* de exoplanetas (de su entrenamiento). ORBIT puede *analizarlos* (con datos reales y actuales). La diferencia es el recorrido:
-
-1. El sistema te enseña que hay y que podes preguntar (KB + explain)
-2. Te sugiere preguntas concretas que puede analizar
-3. Calcula de verdad sobre los 6.366 planetas actuales del catalogo de la NASA
-4. Te dice en que es raro con numeros, no con texto generico
-5. Te dice si el dato es confiable y si vale la pena pedir telescopio
-
-El LLM es solo la interfaz. El valor esta en las herramientas que el grafo conecta.
-
-### Dependencias nuevas
-
-- `langgraph==1.2.11` — framework para el grafo de estados
-- `google-genai==2.24.0` — SDK de Gemini (el anterior `google-generativeai` esta deprecado)
-- `python-dotenv==1.2.3` — carga la API key de `.env`
-- `scikit-learn==1.9.1` — ya se usaba para Isolation Forest, ahora pinned
-
-### Nota sobre el modelo de Gemini
-
-`gemini-2.0-flash` fue retirado por Google durante el desarrollo. Se migro a `gemini-3.6-flash` y al nuevo SDK `google-genai` (el anterior `google-generativeai` ya esta deprecado y tira warnings).
-
----
-
-## Interfaz web — arquitectura de dos servidores
-
-### Que es
-
-Un frontend Next.js (puerto 3000) conectado a un backend FastAPI (puerto 8000) que expone el grafo de LangGraph como API REST.
-
-### Por que se reemplazo Gradio
-
-Gradio arranca rapido y se integra directo con Python, pero la interfaz queda limitada en diseño y es dificil de personalizar. Para la entrevista, tener un frontend Next.js propio demuestra que se puede construir una interfaz real sobre el agente, no solo un wrapper de prototipado. Gradio (`app.py`) sigue en el repo como referencia pero ya no es la interfaz principal.
-
-### api.py — el backend FastAPI
-
-Expone dos endpoints:
-
-- **POST /chat**: recibe `{message, thread_id}`, ejecuta el grafo con `SqliteSaver` como checkpointer, devuelve `{answer, trace, thread_id}`. Si el `thread_id` viene vacio, genera uno nuevo. Los errores se capturan y devuelven un mensaje amigable en vez de un 500.
-- **GET /dataset**: devuelve los primeros 500 planetas del catalogo con columnas renombradas a español. Para que el frontend pueda mostrar datos reales sin cargar el CSV directamente.
-
-CORS habilitado solo para `http://localhost:3000`. La API key de Gemini se carga de `.env` con `python-dotenv` — nunca esta en el codigo.
-
-### frontend/ — Next.js 16
-
-Stack: React 19, TypeScript, Tailwind CSS 4, shadcn/ui v4 (base-nova). Tema oscuro con acentos violeta y fondo de estrellas animado (`starfield.tsx`).
-
-**Estructura clave:**
-- `app/api/chat/route.ts` — proxy: recibe el POST del frontend y lo reenvía a FastAPI en el puerto 8000. Es un pass-through JSON, sin streaming, sin AI SDK.
-- `components/chat/chat-panel.tsx` — hook custom `useOrbitChat` que maneja mensajes, estado de carga, errores y regeneracion. Reemplazo del `useChat` del Vercel AI SDK que requeria OpenAI.
-- `components/chat/chat-workspace.tsx` — maneja multiples conversaciones con historial, cada una con su `threadId` para persistencia en el backend.
-- `components/chat/types.ts` — tipos `Message` y `Conversation` propios, sin dependencia del AI SDK.
-
-**Por que se saco el Vercel AI SDK.** El proyecto usa Gemini, no OpenAI. El AI SDK (`ai` + `@ai-sdk/react`) asume un backend compatible con OpenAI y agrega abstracciones innecesarias cuando el backend ya es un endpoint REST propio. El hook `useOrbitChat` hace lo mismo con ~40 lineas de codigo sin dependencias externas.
-
-### Persistencia
-
-Misma que antes: `SqliteSaver` de LangGraph como checkpointer en el backend. Cada conversacion tiene un `thread_id` que mantiene el estado del grafo entre mensajes. El frontend guarda el `threadId` en el estado de cada `Conversation` y lo envía en cada request.
-
-### Dependencias nuevas
-
-- `fastapi==0.116.1` — API REST
-- `uvicorn==0.34.3` — servidor ASGI
-- `langgraph-checkpoint-sqlite==3.1.1` — persistencia de conversaciones
-
-### Como levantar todo
-
-1. Backend: `python api.py` (levanta en puerto 8000)
-2. Frontend: `cd frontend && pnpm dev` (levanta en puerto 3000)
-
----
-
-## Que sigue
-
-- [x] Validar `kb_search.py` con consultas de prueba (termino tecnico, lenguaje natural, nombre de columna)
-- [x] `fetch_data.py` — bajar el catalogo de exoplanetas del NASA Exoplanet Archive
-- [x] `anomaly.py` — Isolation Forest con 300 arboles, atribucion, filtro de calidad
-- [x] `prompts.py` — los 3 prompts del sistema (router, explain, report) con reglas anti-inyeccion y anti-alucinacion
-- [x] `graph.py` — el grafo de LangGraph validado end-to-end con dos consultas
-- [x] `app.py` — interfaz Gradio con tabs Agent/Dataset, tema violeta, persistencia SQLite
-- [ ] Evals — 20 preguntas con resultado esperado
-- [ ] README — con todas las decisiones documentadas
+## Qué sigue
+
+- [ ] Escribir los 30 casos de `evals/cases.jsonl` y correr el evaluador.
+- [ ] Experimento: ranking con todos los planetas vs solo los medidos (con controles al azar del mismo tamaño).
+- [ ] Revisar el piso de 50 a la luz de `reports/min_subset.md`.
+- [ ] Umbrales de TSM por tamaño de Kempton+2018 para que "recomendado" exija un mínimo de observabilidad.
+- [ ] Modelar la excentricidad solo entre los planetas que la tienen medida.
