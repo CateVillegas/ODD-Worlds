@@ -231,6 +231,10 @@ Bug corregido en el frontend: "Reintentar" recortaba desde el último mensaje de
 
 ---
 
+### Se borró la interfaz de Gradio (`app.py`)
+
+Había dos interfaces: la primera, en Gradio (`app.py`), y la de Next.js. Mantener dos es mantener dos lugares donde el producto puede comportarse distinto, y la de Gradio ya se había desincronizado del grafo. Lo único que tenía Gradio y no Next era una pestaña con la tabla del catálogo; el rediseño la reemplaza por algo más útil: la tabla de resultados de cada análisis. Al borrarla sale `gradio` de las dependencias, que era la más pesada que no se usaba en otro lado.
+
 ## Evaluación
 
 - **Tests** (`pytest`): sin Gemini ni internet. Catálogo sintético y LLM simulado. Cubren el ciclo, los filtros, el router, la persistencia, la calidad, la atribución, la observabilidad, la búsqueda y la API.
