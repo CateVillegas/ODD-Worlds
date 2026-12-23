@@ -14,15 +14,11 @@ import os
 import sys
 from typing import Literal, TypedDict
 
-import numpy as np
 import pandas as pd
 from langgraph.graph import StateGraph, END
 from pydantic import BaseModel, Field
 
-from odd_worlds.catalog.anomaly import (
-    FEATURES, LOG_COLS, Z_THRESHOLD,
-    prepare_features, score_anomalies, attribute, top_two_drivers, flag_quality,
-)
+from odd_worlds.catalog.anomaly import FEATURES, analyze
 from odd_worlds.catalog import fetch as catalog
 from odd_worlds.kb.search import search as kb_search
 from odd_worlds.agent import llm
@@ -241,18 +237,8 @@ def relax(state: State) -> State:
 
 def score(state: State) -> State:
     """Corre Isolation Forest y atribución sobre el subconjunto."""
-    df = apply_filters(catalog.complete_catalog(), state.get("filters", [])).copy()
-
-    X = prepare_features(df)
-    df["anomaly_score"] = score_anomalies(X)
-
-    zscores = attribute(df)
-    z_cols = zscores.columns.tolist()
-    df = pd.concat([df, zscores], axis=1)
-    df["anomaly_type"] = df.apply(lambda row: top_two_drivers(row, z_cols), axis=1)
-    df["quality_flag"] = flag_quality(df)
-
-    scored = df.sort_values("anomaly_score", ascending=False)
+    df = apply_filters(catalog.complete_catalog(), state.get("filters", []))
+    scored = analyze(df)
 
     n_flagged = (scored.head(10)["quality_flag"] != "").sum()
     n_combo = (scored.head(10)["anomaly_type"] == "combinación").sum()

@@ -1,10 +1,10 @@
 """Detección de anomalías sobre el catálogo de exoplanetas.
 
-    python anomaly.py
+    python -m odd_worlds.catalog.anomaly
 
-Lee data/cache/pscomppars.csv (generado por fetch_data.py),
-descarta planetas con variables incompletas, aplica Isolation Forest
-y guarda los resultados con score y atribución por variable.
+Lee el snapshot del catálogo (data/catalog/pscomppars.csv), descarta
+planetas con variables incompletas, aplica Isolation Forest y muestra el
+top con score, atribución por variable y estado de calidad.
 
 Dos decisiones clave que hay que poder defender:
 
@@ -20,9 +20,11 @@ Dos decisiones clave que hay que poder defender:
 2. El score y la atribución son dos pasos distintos. El score viene
    del modelo mirando las 6 variables juntas (puede detectar rarezas
    de combinación). La atribución es posterior: z-score robusto por
-   variable. Cuando el score es alto pero ningún z-score individual
-   es extremo, la rareza está en la combinación — y esos son los
-   casos más interesantes.
+   variable, calculado sobre la MISMA matriz que ve el modelo (con log).
+   Si se calculara en escala cruda, una variable con cola larga haría
+   "extremo" a medio catálogo y la explicación no correspondería al score.
+   Cuando el score es alto pero ningún z-score individual es extremo, la
+   rareza está en la combinación.
 """
 
 from __future__ import annotations
@@ -75,7 +77,8 @@ def prepare_features(df: pd.DataFrame) -> pd.DataFrame:
     return X
 
 
-def score_anomalies(X: pd.DataFrame, n_estimators: int = N_ESTIMATORS) -> np.ndarray:
+def score_anomalies(X: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
+                    random_state: int = 42) -> np.ndarray:
     """Corre Isolation Forest y devuelve un score entre 0 y 1.
 
     sklearn devuelve decision_function donde más negativo = más anómalo.
@@ -87,7 +90,7 @@ def score_anomalies(X: pd.DataFrame, n_estimators: int = N_ESTIMATORS) -> np.nda
     model = IsolationForest(
         n_estimators=n_estimators,
         contamination=0.02,
-        random_state=42,
+        random_state=random_state,
     )
     model.fit(X)
     raw = model.decision_function(X)
@@ -96,14 +99,16 @@ def score_anomalies(X: pd.DataFrame, n_estimators: int = N_ESTIMATORS) -> np.nda
     return score
 
 
-def attribute(df: pd.DataFrame) -> pd.DataFrame:
+def attribute(X: pd.DataFrame) -> pd.DataFrame:
     """Z-score robusto por variable: cuántas dispersiones se aleja de la mediana.
+
+    Recibe la matriz ya transformada (prepare_features), la misma del modelo.
 
     Usa mediana y MAD (median absolute deviation) en vez de media y desvío
     porque son robustos a outliers — justamente lo que estamos buscando.
     """
-    X = df[FEATURES].copy()
-    zscores = pd.DataFrame(index=df.index)
+    X = X[FEATURES]
+    zscores = pd.DataFrame(index=X.index)
     for col in FEATURES:
         median = X[col].median()
         # 1,4826 convierte la MAD en un estimador del desvío estándar para
@@ -114,6 +119,25 @@ def attribute(df: pd.DataFrame) -> pd.DataFrame:
         zscores[f"z_{col}"] = ((X[col] - median) / mad).abs()
 
     return zscores
+
+
+def analyze(df: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
+            random_state: int = 42) -> pd.DataFrame:
+    """El pipeline completo sobre un subconjunto, en un solo lugar.
+
+    Lo usan el grafo, el CLI y los experimentos: antes cada uno repetía los
+    pasos y la atribución terminó calculándose en otra escala que el score.
+    Devuelve una copia ordenada de más a menos raro.
+    """
+    df = df.copy()
+    X = prepare_features(df)
+    df["anomaly_score"] = score_anomalies(X, n_estimators, random_state)
+    z = attribute(X)
+    df = pd.concat([df, z], axis=1)
+    z_cols = z.columns.tolist()
+    df["anomaly_type"] = df.apply(lambda row: top_two_drivers(row, z_cols), axis=1)
+    df["quality_flag"] = flag_quality(df)
+    return df.sort_values("anomaly_score", ascending=False)
 
 
 def top_two_drivers(row: pd.Series, z_cols: list[str]) -> str:
@@ -200,22 +224,8 @@ def provenance(df: pd.DataFrame) -> pd.DataFrame:
 
 def run(n_estimators: int = N_ESTIMATORS, top_n: int = 20):
     df = load_and_clean()
-    X = prepare_features(df)
-
     print(f"\ncorriendo Isolation Forest ({n_estimators} árboles)…")
-    df["anomaly_score"] = score_anomalies(X, n_estimators)
-
-    print("calculando atribución por variable…")
-    zscores = attribute(df)
-    z_cols = zscores.columns.tolist()
-    df = pd.concat([df, zscores], axis=1)
-
-    df["anomaly_type"] = df.apply(lambda row: top_two_drivers(row, z_cols), axis=1)
-
-    print("marcando datos sospechosos…")
-    df["quality_flag"] = flag_quality(df)
-
-    ranked = df.sort_values("anomaly_score", ascending=False)
+    ranked = analyze(df, n_estimators)
 
     print(f"\n── top {top_n} más anómalos ──\n")
     for i, (_, row) in enumerate(ranked.head(top_n).iterrows(), 1):
@@ -226,13 +236,6 @@ def run(n_estimators: int = N_ESTIMATORS, top_n: int = 20):
               f"M={row['pl_bmasse']:.1f}Me  ρ={row['pl_dens']:.2f}  "
               f"Teq={row['pl_eqt']:.0f}K  e={row['pl_orbeccen']:.2f}")
         print()
-
-    top = ranked.head(top_n)
-    n_flagged = (top["quality_flag"] != "").sum()
-    n_combo = (top["anomaly_type"] == "combinación").sum()
-    print(f"de los top {top_n}: {n_flagged} con datos sospechosos, "
-          f"{n_combo} por combinación, {top_n - n_combo} por variable individual")
-
     return ranked
 
 
