@@ -139,6 +139,8 @@ Dos correcciones de la v2:
 - **Misma escala que el modelo.** La v1 calculaba el z-score sobre valores crudos mientras el modelo veía log: una variable con cola larga hacía "extremo" a medio catálogo y la explicación no correspondía al score.
 - **MAD escalada por 1,4826.** Sin ese factor, "z > 3" equivalía a ~2 desviaciones estándar.
 
+El z-score **conserva el signo** (cambio de diciembre, al rediseñar la interfaz): positivo es por encima de la mediana. Antes se guardaba en valor absoluto y la explicación solo podía decir "densidad rara", no "más densa de lo normal". Para elegir las variables que más empujan se usa la magnitud. Test: `test_atribucion_conserva_la_direccion`.
+
 Cuando el score es alto pero ninguna variable es extrema, la rareza está en la **combinación** de parámetros.
 
 ### Cantidad de árboles: 500, con un criterio explícito

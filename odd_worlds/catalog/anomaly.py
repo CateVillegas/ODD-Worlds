@@ -122,11 +122,14 @@ def attribute(X: pd.DataFrame) -> pd.DataFrame:
 
     Usa mediana y MAD (median absolute deviation) en vez de media y desvío
     porque son robustos a outliers — justamente lo que estamos buscando.
+
+    Con signo: positivo es por encima de la mediana. "Densidad rara" no
+    explica nada si no dice si es por alta o por baja.
     """
     sigma = robust_sigma(X)
     zscores = pd.DataFrame(index=X.index)
     for col in X.columns:
-        zscores[f"z_{col}"] = ((X[col] - X[col].median()) / sigma[col]).abs()
+        zscores[f"z_{col}"] = (X[col] - X[col].median()) / sigma[col]
 
     return zscores
 
@@ -156,8 +159,8 @@ def top_two_drivers(row: pd.Series, z_cols: list[str]) -> str:
     Si ninguna supera el umbral, la rareza está en la combinación
     de parámetros — el caso más interesante.
     """
-    sorted_z = sorted(z_cols, key=lambda c: row[c], reverse=True)
-    max_z = row[sorted_z[0]]
+    sorted_z = sorted(z_cols, key=lambda c: abs(row[c]), reverse=True)
+    max_z = abs(row[sorted_z[0]])
     if max_z < Z_THRESHOLD:
         return "combinación"
     top = [c.replace("z_", "") for c in sorted_z[:2]]

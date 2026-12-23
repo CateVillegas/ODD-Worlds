@@ -18,7 +18,7 @@ def test_mad_escalada_umbral_3_es_3_sigma():
     # En una normal, |z| > 3σ ocurre ~0,27% de las veces. Con la MAD sin
     # escalar el "3" equivalía a ~2σ y marcaba ~4%.
     z = attribute(prepare_features(_normal_catalog()))
-    frac = (z["z_pl_eqt"] > 3).mean()
+    frac = (z["z_pl_eqt"].abs() > 3).mean()
     assert 0.0015 < frac < 0.004, frac
 
 
@@ -30,7 +30,7 @@ def test_atribucion_en_la_misma_escala_que_el_modelo():
     df = _normal_catalog(n=5000)
     df["pl_name"] = [f"p{i}" for i in range(len(df))]
     out = analyze(df)
-    assert (out["z_pl_rade"] > 3).mean() < 0.01
+    assert (out["z_pl_rade"].abs() > 3).mean() < 0.01
     assert {"anomaly_score", "anomaly_type"} <= set(out.columns)
 
 
@@ -56,3 +56,19 @@ def analyze_head(df):
     out = analyze(df.head(60), n_estimators=50)
     out.loc[out.index[0], "pl_orbeccen"] = float("nan")
     return out
+
+
+def test_atribucion_conserva_la_direccion():
+    # "Densidad rara" no alcanza para explicar: hay que saber si es por alta
+    # o por baja. El signo dice de qué lado de la mediana cae el planeta.
+    import numpy as np
+    import pandas as pd
+    from odd_worlds.catalog.anomaly import attribute, top_two_drivers
+
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(0, 1, 500), "b": rng.normal(0, 1, 500)})
+    X.loc[0, "a"], X.loc[1, "a"] = 8.0, -8.0
+    z = attribute(X)
+    assert z.loc[0, "z_a"] > 3 and z.loc[1, "z_a"] < -3
+    # El que más empuja se elige por magnitud, no por signo.
+    assert top_two_drivers(z.loc[1], ["z_a", "z_b"]).startswith("a")
