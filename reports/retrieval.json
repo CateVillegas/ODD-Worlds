@@ -1,0 +1,437 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "08ba315",
+  "k": 5,
+  "kb": {
+    "chunks": 343,
+    "by_kind": {
+      "columna": 188,
+      "concepto": 155
+    },
+    "max_seq_length": 128,
+    "truncated_chunks": 2
+  },
+  "summary": {
+    "total": {
+      "n": 26,
+      "hit@5": 0.88,
+      "recall@5": 0.79,
+      "mrr@5": 0.72
+    },
+    "columna por concepto": {
+      "n": 4,
+      "hit@5": 1.0,
+      "recall@5": 0.92,
+      "mrr@5": 1.0
+    },
+    "columna usada por el sistema": {
+      "n": 3,
+      "hit@5": 1.0,
+      "recall@5": 0.83,
+      "mrr@5": 0.75
+    },
+    "documento propio": {
+      "n": 3,
+      "hit@5": 0.67,
+      "recall@5": 0.67,
+      "mrr@5": 0.5
+    },
+    "nombre propio en español": {
+      "n": 1,
+      "hit@5": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 0.25
+    },
+    "paráfrasis coloquial": {
+      "n": 1,
+      "hit@5": 1.0,
+      "recall@5": 0.25,
+      "mrr@5": 0.5
+    },
+    "semántica": {
+      "n": 6,
+      "hit@5": 1.0,
+      "recall@5": 0.86,
+      "mrr@5": 0.79
+    },
+    "semántica multilingüe": {
+      "n": 6,
+      "hit@5": 0.67,
+      "recall@5": 0.67,
+      "mrr@5": 0.58
+    },
+    "término exacto": {
+      "n": 2,
+      "hit@5": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 1.0
+    }
+  },
+  "rows": [
+    {
+      "query": "qué es un júpiter caliente",
+      "kind": "semántica multilingüe",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_gas_giant — The Basics",
+        "nasa_gas_giant — Migrating Giants?",
+        "nasa_gas_giant — 5 Key Gas Giant Facts",
+        "nasa_strange_new_worlds — KOI-55 b — Hotter than the Sun",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre"
+      ]
+    },
+    {
+      "query": "planetas que se achicharran pegados a su estrella",
+      "kind": "paráfrasis coloquial",
+      "hit": true,
+      "recall": 0.25,
+      "rr": 0.5,
+      "top": [
+        "nasa_is_earth_an_oddball — Introducción",
+        "nasa_strange_new_worlds — WASP-12 b — Being eaten by parent star",
+        "nasa_planet_types — Introducción",
+        "nasa_planet_types — Exoplanet discovery – and mystery",
+        "nasa_archive_columns — st_rotp"
+      ]
+    },
+    {
+      "query": "pl_orbeccen",
+      "kind": "término exacto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_orbeccen",
+        "definicion_de_rareza — Qué variables se miran",
+        "nasa_archive_columns — pl_ratdor",
+        "nasa_archive_columns — pl_orbtper_reflink",
+        "nasa_archive_columns — pl_cmasse"
+      ]
+    },
+    {
+      "query": "qué significa pl_tsm",
+      "kind": "término exacto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_tsm",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "nasa_archive_columns — pl_cmasse",
+        "nasa_archive_columns — sy_refname",
+        "nasa_archive_columns — pl_tsystemref"
+      ]
+    },
+    {
+      "query": "qué es la temperatura de equilibrio de un planeta",
+      "kind": "columna por concepto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_eqt",
+        "nasa_super_earth — Climate patterns of a super-Earth",
+        "nasa_strange_new_worlds — KOI-55 b — Hotter than the Sun",
+        "nasa_archive_columns — pl_dens",
+        "nasa_archive_columns — pl_eqt_reflink"
+      ]
+    },
+    {
+      "query": "qué quiere decir la excentricidad de una órbita",
+      "kind": "columna por concepto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_orbeccen",
+        "nasa_archive_columns — pl_orbincl",
+        "nasa_is_earth_an_oddball — Introducción",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo"
+      ]
+    },
+    {
+      "query": "masa mínima msini",
+      "kind": "columna por concepto",
+      "hit": true,
+      "recall": 0.6666666666666666,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_msinie",
+        "nasa_archive_columns — pl_msinij",
+        "nasa_archive_columns — pl_bmassprov",
+        "nasa_archive_columns — pl_cmassj",
+        "nasa_archive_columns — pl_dens"
+      ]
+    },
+    {
+      "query": "densidad del planeta en el catálogo",
+      "kind": "columna por concepto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_dens",
+        "nasa_archive_columns — pl_dens_reflink",
+        "nasa_archive_columns — pl_ratror",
+        "nasa_archive_columns — pl_masse",
+        "nasa_archive_columns — pl_ratror_reflink"
+      ]
+    },
+    {
+      "query": "qué significa que un planeta sea controvertido",
+      "kind": "columna usada por el sistema",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.25,
+      "top": [
+        "nasa_is_earth_an_oddball — Rare or just difficult?",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_is_earth_an_oddball — Introducción",
+        "nasa_archive_columns — pl_controv_flag",
+        "nasa_super_earth — Super-Earth Basics"
+      ]
+    },
+    {
+      "query": "temperatura efectiva de la estrella",
+      "kind": "columna usada por el sistema",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — st_teff",
+        "nasa_archive_columns — st_teff_reflink",
+        "nasa_super_earth — Climate patterns of a super-Earth",
+        "nasa_strange_new_worlds — KOI-55 b — Hotter than the Sun",
+        "nasa_archive_columns — st_lum"
+      ]
+    },
+    {
+      "query": "método de descubrimiento de un planeta",
+      "kind": "columna usada por el sistema",
+      "hit": true,
+      "recall": 0.5,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — discoverymethod",
+        "nasa_archive_columns — disc_facility",
+        "nasa_archive_columns — disc_instrument",
+        "nasa_archive_columns — disc_locale",
+        "nasa_archive_columns — disc_year"
+      ]
+    },
+    {
+      "query": "qué es una súper Tierra",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 0.6666666666666666,
+      "rr": 1.0,
+      "top": [
+        "nasa_super_earth — Super-Earth Basics",
+        "nasa_planet_types — Exoplanet discovery – and mystery",
+        "nasa_super_earth — Super-Earths and mini-Neptunes",
+        "nasa_planet_types — Types of exoplanets",
+        "nasa_is_earth_an_oddball — Introducción"
+      ]
+    },
+    {
+      "query": "qué son los mini Neptunos",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.5,
+      "top": [
+        "nasa_planet_types — Types of exoplanets",
+        "nasa_super_earth — Super-Earths and mini-Neptunes",
+        "nasa_planet_types — Exoplanet discovery – and mystery",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "nasa_strange_new_worlds — AU Microscopii b — Infant solar system"
+      ]
+    },
+    {
+      "query": "cómo se descubren los exoplanetas",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 0.5,
+      "rr": 0.25,
+      "top": [
+        "nasa_exoplanets_overview — 30 Years of Exoplanets",
+        "nasa_what_is_an_exoplanet — Introducción",
+        "nasa_what_is_an_exoplanet — NASA’s Exoplanet Space Telescopes",
+        "nasa_what_is_an_exoplanet — How Do We Find Exoplanets?",
+        "nasa_planet_types — Exoplanet discovery – and mystery"
+      ]
+    },
+    {
+      "query": "diferencia entre planeta confirmado y candidato",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_what_is_an_exoplanet — Confirmed vs. Candidate",
+        "nasa_planet_types — Discovery Alert: Exoplanet Candidate HD 137010 b",
+        "nasa_archive_columns — pl_controv_flag",
+        "nasa_archive_columns — sy_pnum",
+        "nasa_archive_columns — soltype"
+      ]
+    },
+    {
+      "query": "cómo se les pone nombre a los exoplanetas",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_what_is_an_exoplanet — How Do We Name Exoplanets?",
+        "nasa_planet_types — Introducción",
+        "nasa_exoplanets_overview — 30 Years of Exoplanets",
+        "nasa_what_is_an_exoplanet — Introducción",
+        "nasa_what_is_an_exoplanet — NASA’s Exoplanet Space Telescopes"
+      ]
+    },
+    {
+      "query": "la Tierra es un planeta raro o solo es difícil encontrar otros parecidos",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_is_earth_an_oddball — Rare or just difficult?",
+        "nasa_is_earth_an_oddball — Introducción",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_super_earth — Super-Earth Basics",
+        "definicion_de_rareza — Fuentes"
+      ]
+    },
+    {
+      "query": "qué es el hueco de Fulton en los radios",
+      "kind": "nombre propio en español",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.25,
+      "top": [
+        "nasa_archive_columns — pl_ntranspec",
+        "nasa_archive_columns — tran_flag",
+        "nasa_archive_columns — ima_flag",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "nasa_archive_columns — sy_zmag"
+      ]
+    },
+    {
+      "query": "raro en el catálogo es lo mismo que raro en el universo",
+      "kind": "documento propio",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Fuentes",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó"
+      ]
+    },
+    {
+      "query": "cómo calcula el sistema si un planeta es raro",
+      "kind": "documento propio",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_is_earth_an_oddball — Rare or just difficult?",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "nasa_strange_new_worlds — TIC 172900988 b — Rare double transit discovery"
+      ]
+    },
+    {
+      "query": "qué variables mira el sistema",
+      "kind": "documento propio",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.5,
+      "top": [
+        "nasa_archive_columns — sy_refname",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "nasa_archive_columns — soltype",
+        "nasa_archive_columns — sy_bymag_reflink"
+      ]
+    },
+    {
+      "query": "planeta que orbita alrededor de dos estrellas",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_is_earth_an_oddball — Introducción",
+        "nasa_super_earth — Super-Earths and mini-Neptunes",
+        "nasa_archive_columns — pl_orbper",
+        "nasa_archive_columns — st_rotp",
+        "nasa_super_earth — Climate patterns of a super-Earth"
+      ]
+    },
+    {
+      "query": "planeta liviano como un malvavisco",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_strange_new_worlds — WASP-12 b — Being eaten by parent star",
+        "nasa_gas_giant — Lluvia de Terror",
+        "nasa_gas_giant — Rains of Terror Poster",
+        "nasa_planet_types — Introducción",
+        "nasa_strange_new_worlds — PSR B1257+12 b — Doomed world"
+      ]
+    },
+    {
+      "query": "planeta donde llueve vidrio",
+      "kind": "semántica multilingüe",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_strange_new_worlds — HD 189733 b — Rains glass",
+        "nasa_gas_giant — Lluvia de Terror",
+        "nasa_gas_giant — Rains of Terror Poster",
+        "nasa_strange_new_worlds — Kepler-452 b — Earth's older cousin",
+        "nasa_is_earth_an_oddball — Introducción"
+      ]
+    },
+    {
+      "query": "planeta que se está comiendo su estrella",
+      "kind": "semántica multilingüe",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_strange_new_worlds — WASP-12 b — Being eaten by parent star",
+        "nasa_archive_columns — st_age",
+        "nasa_is_earth_an_oddball — Introducción",
+        "nasa_planet_types — A galaxy of stars – and planets",
+        "nasa_super_earth — Climate patterns of a super-Earth"
+      ]
+    },
+    {
+      "query": "los gigantes gaseosos cambian de órbita con el tiempo",
+      "kind": "semántica multilingüe",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.5,
+      "top": [
+        "nasa_gas_giant — Developing with the stars",
+        "nasa_gas_giant — Migrating Giants?",
+        "nasa_gas_giant — The Basics",
+        "nasa_super_earth — Climate patterns of a super-Earth",
+        "nasa_archive_columns — pl_orbper"
+      ]
+    }
+  ]
+}
