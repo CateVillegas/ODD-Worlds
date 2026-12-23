@@ -26,7 +26,7 @@ from odd_worlds.catalog.anomaly import (
 from odd_worlds.catalog import fetch as catalog
 from odd_worlds.kb.search import search as kb_search
 from odd_worlds.agent import llm
-from odd_worlds.agent.prompts import ROUTER, EXPLAIN, REPORT, FILTERS
+from odd_worlds.agent.prompts import ROUTER, EXPLAIN, REPORT, FILTERS, FOLLOWUP
 from odd_worlds.catalog.filters import (
     DISCOVERY_METHODS, NUMERIC, FilterSpec, apply_filters, describe, relax_step, relaxable,
 )
@@ -54,6 +54,7 @@ class State(TypedDict, total=False):
     results: list[dict]
     filters_failed: bool
     kb_hits: str
+    kb_sources: list[str]
     answer: str
     trace: list[str]
 
@@ -69,11 +70,31 @@ def _call_llm(prompt: str, max_tokens: int = 400) -> str:
 
 
 def _format_kb_hits(hits: pd.DataFrame) -> str:
-    """Formatea los fragmentos de la KB para insertarlos en un prompt."""
+    """Fragmentos de la KB delimitados y etiquetados como contenido externo.
+
+    El delimitador le marca al modelo dónde empieza y termina lo que es dato.
+    Si un texto descargado trae el cierre del delimitador (intento de
+    "salirse" del bloque e inyectar instrucciones), se neutraliza.
+    """
     parts = []
     for _, row in hits.iterrows():
-        parts.append(f"[{row['source']} — {row['section']}]\n{row['text']}")
-    return "\n\n---\n\n".join(parts)
+        text = str(row["text"]).replace("</fragmento_externo", "&lt;/fragmento_externo")
+        parts.append(
+            f'<fragmento_externo fuente="{row["source"]}" seccion="{row["section"]}">\n'
+            f"{text}\n</fragmento_externo>"
+        )
+    return "\n\n".join(parts)
+
+
+def _sources(hits: pd.DataFrame) -> list[str]:
+    """Las fuentes las pone el código, no el LLM: así no se inventan ni se
+    pierden. 'local' es rareza.md, el documento propio del proyecto."""
+    out = []
+    for url in hits["url"]:
+        name = "data/kb/raw/rareza.md (documento propio)" if url == "local" else url
+        if name not in out:
+            out.append(name)
+    return out
 
 
 def _step(state: State, msg: str) -> list[str]:
@@ -147,7 +168,8 @@ def node_kb_search(state: State) -> State:
     hits = kb_search(state["question"], k=5)
     kb_text = _format_kb_hits(hits)
 
-    return {"kb_hits": kb_text, "trace": _step(state, f"kb_search → {len(hits)} fragmentos")}
+    return {"kb_hits": kb_text, "kb_sources": _sources(hits),
+            "trace": _step(state, f"kb_search → {len(hits)} fragmentos")}
 
 
 def explain(state: State) -> State:
@@ -157,6 +179,9 @@ def explain(state: State) -> State:
         kb_hits=state.get("kb_hits", "(sin fragmentos)"),
     )
     answer = _call_llm(prompt)
+    sources = state.get("kb_sources", [])
+    if sources:
+        answer += "\n\nFuentes:\n" + "\n".join(f"- {s}" for s in sources)
 
     return {"answer": answer, "trace": _step(state, "explain → respuesta generada")}
 
@@ -282,16 +307,7 @@ def followup(state: State) -> State:
         }
 
     context = _format_scored(scored)
-    prompt = f"""\
-El usuario pregunta sobre resultados que ya calculamos.
-Respondé en español, con los datos que tenés. Si no tenés la info, decilo.
-
-Resultados previos:
-{context}
-
-Pregunta del usuario:
-{state["question"]}
-"""
+    prompt = FOLLOWUP.format(results=context, question=state["question"])
     answer = _call_llm(prompt)
 
     return {"answer": answer, "trace": _step(state, "followup → respuesta sobre datos previos")}
