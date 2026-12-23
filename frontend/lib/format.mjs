@@ -12,13 +12,13 @@ export const VARS = {
 }
 
 // Lo que el usuario puede filtrar (debe coincidir con odd_worlds/catalog/filters.py).
-const FILTERABLE = {
+export const FILTERABLE = {
   ...VARS,
   pl_orbeccen: { label: "Excentricidad", unit: "" },
   st_teff: { label: "Temperatura de la estrella", unit: "K" },
 }
 
-const METHODS = {
+export const METHODS = {
   Transit: "tránsito",
   "Radial Velocity": "velocidad radial",
   Microlensing: "microlente",
@@ -32,6 +32,15 @@ const METHODS = {
   "Disk Kinematics": "cinemática de disco",
 }
 export const methodLabel = (m) => METHODS[m] ?? m
+
+// En qué variables se comparó un planeta (odd_worlds/catalog/anomaly.py:
+// LENSES). Si el archivo calculó la masa o el radio con una fórmula, ese
+// valor no entra al modelo.
+export const LENS = {
+  completo: null,
+  sin_masa: "sin masa medida",
+  sin_radio: "sin radio medido",
+}
 
 // Cuatro estados de calidad (odd_worlds/catalog/anomaly.py: flag_quality).
 // La forma del marcador cambia con el estado, así no depende solo del color.
@@ -64,6 +73,25 @@ export function describeCondition(c) {
   if (c.low != null && c.high != null) return `${meta.label} entre ${fmtAuto(c.low)} y ${fmtAuto(c.high)}${u}`
   if (c.low != null) return `${meta.label} ≥ ${fmtAuto(c.low)}${u}`
   return `${meta.label} ≤ ${fmtAuto(c.high)}${u}`
+}
+
+// Lo que se tipea en un campo de límite. Acepta coma o punto decimal; vacío
+// es "sin límite" (null) y algo que no es número, NaN.
+export function parseNum(text) {
+  const t = String(text ?? "").trim().replace(",", ".")
+  if (t === "") return null
+  const n = Number(t)
+  return Number.isFinite(n) ? n : NaN
+}
+
+// Por qué una condición editada no se puede aplicar, o null si se puede.
+// Lo mismo que valida el backend (filters.Condition), dicho en castellano.
+export function conditionError(c) {
+  if (c.column === "discoverymethod") return c.equals ? null : "Elegí un método de descubrimiento."
+  if (Number.isNaN(c.low) || Number.isNaN(c.high)) return "Los límites tienen que ser un número."
+  if (c.low == null && c.high == null) return "Poné al menos un límite (mínimo o máximo)."
+  if (c.low != null && c.high != null && c.low > c.high) return "El mínimo tiene que ser menor que el máximo."
+  return null
 }
 
 // Las n variables que más alejan al planeta de la mediana, por magnitud.
@@ -100,14 +128,16 @@ const csvCell = (v) => {
 export function toCSV(analysis) {
   const recs = new Set(analysis.recommendations.map((r) => r.pl_name))
   const vars = Object.keys(VARS)
+  const ready = new Map(analysis.recommendations.map((r) => [r.pl_name, r.mass_ready]))
   const header = [
-    "rango", "planeta", "rareza", "variables_principales", "calidad", "nota_calidad", "recomendado",
-    "tsm", "observaciones_jwst", ...vars, ...vars.map((v) => `z_${v}`),
+    "rango", "planeta", "rareza_percentil", "comparado_en", "variables_principales", "etiquetas", "calidad",
+    "nota_calidad", "recomendado", "masa_lista", "tsm", "observaciones_jwst", ...vars, ...vars.map((v) => `z_${v}`),
   ]
   const rows = analysis.results.map((r, i) => [
-    i + 1, r.pl_name, r.anomaly_score,
+    i + 1, r.pl_name, r.anomaly_score, LENS[r.compared_on] ?? "todas las variables",
     drivers(r).map((d) => `${d.v} ${d.z > 0 ? "+" : ""}${d.z.toFixed(1)}`).join("; "),
-    r.quality_status, r.quality_flag, recs.has(r.pl_name) ? "si" : "no",
+    (r.tags ?? []).join("; "), r.quality_status, r.quality_flag, recs.has(r.pl_name) ? "si" : "no",
+    ready.has(r.pl_name) ? (ready.get(r.pl_name) ? "si" : "no") : "",
     r.pl_tsm, r.jwst_obs, ...vars.map((v) => r[v]), ...vars.map((v) => r[`z_${v}`]),
   ])
   return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n") + "\n"

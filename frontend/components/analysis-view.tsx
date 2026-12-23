@@ -1,26 +1,37 @@
 "use client"
 
 import { useRef, useState } from "react"
-import type { Analysis, Population, Result } from "@/lib/types"
+import type { Analysis, Condition, Population, Result } from "@/lib/types"
 import { QUALITY, VARS, describeCondition, drivers, fmt, methodLabel, toCSV } from "@/lib/format.mjs"
 import { AnswerText } from "@/components/answer-text"
+import { FilterEditor } from "@/components/filter-editor"
 import { PlanetCard } from "@/components/planet-card"
 
-export function QualityBadge({ status, title }: { status: string; title?: string }) {
+// Con "valor calculado" se dice cuál: es lo que define en qué se comparó.
+const CALC_LABEL: Record<string, string> = { sin_masa: "masa calculada", sin_radio: "radio calculado" }
+
+export function QualityBadge({ status, title, lens }: { status: string; title?: string; lens?: string | null }) {
   const q = QUALITY[status as keyof typeof QUALITY] ?? { label: status, tone: "none" }
+  const label = status === "valor calculado" && lens && CALC_LABEL[lens] ? CALC_LABEL[lens] : q.label
   return (
     <span className={`badge q-${q.tone}`} title={title || undefined}>
-      {q.label}
+      {label}
     </span>
   )
 }
 
+// Percentil de rareza entre los planetas comparables: "99,6" = más raro que
+// el 99,6% de los que se compararon en las mismas variables.
+export const rarity = (score: number) => fmt(score * 100, 1)
+
 function Drivers({ row }: { row: Result }) {
   if (row.anomaly_type === "combinación")
     return (
-      <span className="drv" title="Ninguna variable sola es extrema: lo raro es la combinación">
-        <b>combinación</b>
-      </span>
+      <>
+        <span className="drv" title="Ninguna variable sola es extrema: lo raro es la combinación">
+          <b>combinación</b>
+        </span>
+      </>
     )
   return (
     <>
@@ -33,6 +44,15 @@ function Drivers({ row }: { row: Result }) {
       ))}
     </>
   )
+}
+
+function Comparable({ counts }: { counts: Record<string, number> }) {
+  const parts = [
+    counts.completo ? `${fmt(counts.completo, 0)} con todo medido` : null,
+    counts.sin_masa ? `${fmt(counts.sin_masa, 0)} sin masa medida` : null,
+    counts.sin_radio ? `${fmt(counts.sin_radio, 0)} sin radio medido` : null,
+  ].filter(Boolean)
+  return parts.length ? <> Se compararon: {parts.join(" · ")}.</> : null
 }
 
 function download(analysis: Analysis) {
@@ -49,12 +69,17 @@ export function AnalysisView({
   analysis,
   answer,
   population,
+  busy,
+  onAnalyze,
 }: {
   analysis: Analysis
   answer: string
   population: Population | null
+  busy: boolean
+  onAnalyze: (filters: Condition[]) => void
 }) {
   const [selected, setSelected] = useState(analysis.results[0]?.pl_name ?? null)
+  const [editing, setEditing] = useState(false)
   const cardRef = useRef<HTMLElement>(null)
   const recNames = new Set(analysis.recommendations.map((r) => r.pl_name))
   const total = population?.pl_name.length
@@ -66,7 +91,17 @@ export function AnalysisView({
       cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
-  const understood = (
+  const understood = editing ? (
+    <FilterEditor
+      initial={analysis.filters}
+      busy={busy}
+      onCancel={() => setEditing(false)}
+      onApply={(f) => {
+        setEditing(false)
+        onAnalyze(f)
+      }}
+    />
+  ) : (
     <div className="understood">
       <span className="eyebrow">Entendí</span>
       {analysis.filters.length ? (
@@ -78,6 +113,9 @@ export function AnalysisView({
       ) : (
         <span className="chip">todo el catálogo</span>
       )}
+      <button className="linklike" onClick={() => setEditing(true)} disabled={busy}>
+        editar filtros
+      </button>
       <span className="eyebrow">Analicé</span>
       <span className="num">{fmt(analysis.subset_size, 0)}</span>
       <span className="muted">{total ? `de ${fmt(total, 0)} planetas` : "planetas"}</span>
@@ -114,14 +152,18 @@ export function AnalysisView({
       {relaxed}
       <div className="analysis">
         <div className="analysis-main">
-          <div className="prose">
-            <AnswerText text={answer} />
-          </div>
+          {/* Con filtros editados no hay lectura redactada: no se llamó al modelo. */}
+          {answer && (
+            <div className="prose">
+              <AnswerText text={answer} />
+            </div>
+          )}
 
           <h3 className="section">Para observar</h3>
           <p className="sub">
-            Raros, sin dato dudoso, con TSM y sin observaciones del JWST aprobadas. Ordenados por TSM (Kempton et al.
-            2018); el percentil es dentro del catálogo.
+            Raros, sin dato dudoso, con TSM y sin observaciones del JWST aprobadas. Primero los que tienen la masa medida
+            con error menor al 50%: sin eso no se puede interpretar el espectro (Batalha et al. 2019). Después, por TSM
+            (Kempton et al. 2018); el percentil es dentro del catálogo.
           </p>
           {analysis.recommendations.length ? (
             <ol className="recs">
@@ -133,7 +175,13 @@ export function AnalysisView({
                     <span className="eyebrow">TSM</span> {fmt(r.pl_tsm, 1)}
                   </span>
                   <span className="pct">percentil {fmt(r.tsm_percentile, 0)}</span>
-                  <QualityBadge status={r.quality_status} />
+                  {r.mass_ready ? (
+                    <span className="badge q-ok">listo para proponer</span>
+                  ) : (
+                    <span className="badge q-calc" title="La masa no está medida o su error supera el 50%">
+                      medir la masa antes
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
@@ -145,14 +193,20 @@ export function AnalysisView({
           )}
 
           <h3 className="section">Los {analysis.results.length} más raros</h3>
-          <p className="sub">Elegí uno para ver su ficha. La rareza se mide dentro de la pregunta.</p>
+          <p className="sub">
+            Elegí uno para ver su ficha. Rareza: percentil entre los planetas de la pregunta comparables en las mismas
+            variables medidas. Si el archivo calculó la masa o el radio con una fórmula, ese valor no cuenta.
+            {analysis.comparable && <Comparable counts={analysis.comparable} />}
+          </p>
           <div className="table-wrap">
             <table className="results">
               <thead>
                 <tr>
                   <th>#</th>
                   <th>Planeta</th>
-                  <th className="r">Rareza</th>
+                  <th className="r" title="Percentil entre los comparables">
+                    Rareza
+                  </th>
                   <th>En qué es raro</th>
                   <th>Dato</th>
                   <th className="r">TSM</th>
@@ -180,20 +234,20 @@ export function AnalysisView({
                       <span className="host">
                         {methodLabel(r.discoverymethod)} · {r.disc_year}
                       </span>
+                      {r.tags?.map((t) => (
+                        <span className="tag" key={t}>
+                          {t}
+                        </span>
+                      ))}
                     </td>
                     <td className="r">
-                      <span className="score">
-                        <span className="bar">
-                          <span style={{ width: `${r.anomaly_score * 100}%` }} />
-                        </span>
-                        {fmt(r.anomaly_score, 2)}
-                      </span>
+                      <span className="score">{rarity(r.anomaly_score)}</span>
                     </td>
                     <td>
                       <Drivers row={r} />
                     </td>
                     <td>
-                      <QualityBadge status={r.quality_status} title={r.quality_flag} />
+                      <QualityBadge status={r.quality_status} title={r.quality_flag} lens={r.compared_on} />
                     </td>
                     <td className="r">{fmt(r.pl_tsm, 1)}</td>
                     <td>{r.jwst_obs > 0 ? <span className="jwst">{r.jwst_obs} aprob.</span> : <span className="muted">—</span>}</td>
@@ -223,7 +277,7 @@ export function AnalysisView({
                     <li key={s.pl_name}>
                       <span className="name">{s.pl_name}</span>
                       <span className="why">{s.quality_flag}</span>
-                      <span className="mono muted">{fmt(s.anomaly_score, 2)}</span>
+                      <span className="mono muted">{rarity(s.anomaly_score)}</span>
                     </li>
                   ))}
                 </ul>

@@ -41,6 +41,10 @@ Todo el estilo vive en [`app/globals.css`](app/globals.css). Los componentes usa
 - **Botones:** borde de tinta y fondo transparente; el principal (Preguntar), relleno de tinta. Deshabilitado sigue visible.
 - **Gráficos:** marcas finas, grilla de 1 px en `--rule`, la población en tinta tenue, el planeta elegido en `--signal` con anillo del color del papel y rótulo directo. Los ejes son las dos variables que más alejan al planeta de la mediana.
 
+- **Etiquetas de contexto** (enana marrón, período ultracorto, super-puff): texto chico en `--ink-2` con filete `--rule`, nunca en bermellón. El bermellón es solo para "raro"; una etiqueta dice *qué clase* de raro, no cuánto.
+- **Valores no usados:** si una variable no entró al modelo (la calculó el archivo), se dice con texto ("calculada por el archivo · no se usa"), no con una barra en cero: un cero diría "típico".
+- **Filtros editables:** lo que el modelo entendió se puede corregir en el lugar (filas con filete, controles planos con subrayado). Volver a analizar no pasa por el modelo de lenguaje y lo dice.
+
 ## Estados
 
 - **Vacío:** qué hace, qué se puede pedir (con ejemplos que funcionan) y cómo leer los resultados.

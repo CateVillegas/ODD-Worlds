@@ -1,3 +1,4 @@
+import type { Condition } from "@/lib/types"
 import { fmt } from "@/lib/format.mjs"
 
 // Las preguntas de ejemplo están elegidas para funcionar: cada análisis deja
@@ -15,7 +16,23 @@ const KNOWLEDGE_EXAMPLES = [
   "¿Qué es un júpiter caliente?",
 ]
 
-export function Intro({ complete, onAsk }: { complete?: number; onAsk: (q: string) => void }) {
+// Sin escribir: filtros armados, para quien prefiere empezar por los datos
+// (y para cuando no hay modelo de lenguaje disponible).
+const START_FILTERS: { label: string; filters: Condition[] }[] = [
+  { label: "Todo el catálogo", filters: [] },
+  { label: "Rocosos (radio ≤ 1,6 R⊕)", filters: [{ column: "pl_rade", low: null, high: 1.6, equals: null }] },
+  { label: "Gigantes (radio ≥ 6 R⊕)", filters: [{ column: "pl_rade", low: 6, high: null, equals: null }] },
+]
+
+export function Intro({
+  complete,
+  onAsk,
+  onAnalyze,
+}: {
+  complete?: number
+  onAsk: (q: string) => void
+  onAnalyze: (filters: Condition[]) => void
+}) {
   return (
     <section className="intro">
       <h1>¿Qué planeta vale la pena mirar?</h1>
@@ -23,7 +40,15 @@ export function Intro({ complete, onAsk }: { complete?: number; onAsk: (q: strin
         Odd Worlds busca entre {complete ? fmt(complete, 0) : "los"} exoplanetas confirmados con datos completos los que son
         estadísticamente raros, dice <em>en qué</em> son raros, separa los que parecen un error de medición y recomienda
         los que se pueden observar y el JWST todavía no tiene en agenda. La rareza la calcula un modelo; el lenguaje
-        solo sirve para pedirla y explicarla.
+        solo sirve para pedirla y explicarla, y todo se puede hacer también con filtros.
+      </p>
+      <p className="start">
+        <span className="eyebrow">Empezar sin escribir</span>
+        {START_FILTERS.map((s) => (
+          <button key={s.label} className="btn" onClick={() => onAnalyze(s.filters)}>
+            {s.label}
+          </button>
+        ))}
       </p>
 
       <div className="caps">
@@ -78,8 +103,9 @@ export function Intro({ complete, onAsk }: { complete?: number; onAsk: (q: strin
       <dl className="howto">
         <dt>Rareza</dt>
         <dd>
-          De 0 a 1, dentro de la pregunta: un planeta puede ser común entre todos y raro entre los rocosos. La calcula un
-          Isolation Forest sobre período, radio, masa, densidad y temperatura.
+          Percentil dentro de la pregunta: 99,5 es más raro que el 99,5% de los planetas comparables. Un planeta puede
+          ser común entre todos y raro entre los rocosos. La calcula un Isolation Forest sobre período, radio, masa,
+          densidad y temperatura, pero solo con lo que se midió.
         </dd>
         <dt>En qué es raro</dt>
         <dd>
@@ -93,13 +119,15 @@ export function Intro({ complete, onAsk }: { complete?: number; onAsk: (q: strin
           <span className="badge q-noerr">sin error reportado</span>
           <span className="badge q-bad">dato dudoso</span>
           <br />
-          Un valor calculado lo completó el archivo con una fórmula: su rareza puede ser de la fórmula y no del planeta.
-          Los dudosos van en una lista aparte.
+          A la mitad del catálogo el archivo le completó la masa o el radio con una fórmula. Esos valores no entran al
+          modelo: el planeta se compara con los demás solo en lo medido (dice «sin masa medida»). Los dudosos van en una
+          lista aparte.
         </dd>
         <dt>Para observar</dt>
         <dd>
-          Raros, sin dato dudoso, sin observaciones del JWST aprobadas y ordenados por TSM, la métrica estándar para
-          priorizar espectroscopía de transmisión (Kempton et al. 2018).
+          Raros, sin dato dudoso y sin observaciones del JWST aprobadas. Primero los que tienen la masa medida (sin ella
+          no se puede interpretar el espectro, Batalha et al. 2019); después, por TSM, la métrica estándar para priorizar
+          espectroscopía de transmisión (Kempton et al. 2018).
         </dd>
       </dl>
     </section>

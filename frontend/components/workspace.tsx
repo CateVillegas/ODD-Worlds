@@ -1,8 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { ChatResponse, Population, Turn } from "@/lib/types"
-import { fmt } from "@/lib/format.mjs"
+import type { ChatResponse, Condition, Population, Turn } from "@/lib/types"
+import { describeCondition, fmt } from "@/lib/format.mjs"
 import { retryTurn } from "@/lib/turns.mjs"
 import { Intro } from "@/components/intro"
 import { TurnView } from "@/components/turn-view"
@@ -27,19 +27,30 @@ export function Workspace() {
       .catch(() => {})
   }, [])
 
+  // Una pregunta va a /chat (el modelo la interpreta); filtros editados van
+  // a /analyze (mismo análisis, sin modelo). Los dos comparten el thread,
+  // así un seguimiento habla del último análisis, venga de donde venga.
   const run = useCallback(
-    async (id: string, question: string) => {
+    async (id: string, turn: Pick<Turn, "question" | "filters">) => {
       try {
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: question, thread_id: threadId }),
-        })
+        const res = turn.filters
+          ? await fetch("/api/analyze", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ filters: turn.filters, thread_id: threadId }),
+            })
+          : await fetch("/api/chat", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ message: turn.question, thread_id: threadId }),
+            })
         if (!res.ok) {
           const msg =
             res.status === 503
               ? "No hay conexión con el servidor de análisis. ¿Está corriendo `python api.py`?"
-              : "El servidor falló procesando la pregunta."
+              : res.status === 422
+                ? "Alguno de los filtros no se puede aplicar."
+                : "El servidor falló procesando la pregunta."
           throw new Error(msg)
         }
         const data: ChatResponse = await res.json()
@@ -64,14 +75,24 @@ export function Workspace() {
     if (!q || busy) return
     const id = crypto.randomUUID()
     setTurns((prev) => [...prev, { id, question: q, status: "loading" }])
-    run(id, q)
+    run(id, { question: q })
+  }
+
+  function analyze(filters: Condition[]) {
+    if (busy) return
+    const id = crypto.randomUUID()
+    const question = filters.length
+      ? "Filtros: " + filters.map((c) => describeCondition(c)).join(" · ")
+      : "Todo el catálogo"
+    setTurns((prev) => [...prev, { id, question, filters, status: "loading" }])
+    run(id, { question, filters })
   }
 
   function retry(id: string) {
     const next = retryTurn(turns, id)
     if (!next) return
     setTurns(next.turns)
-    run(id, next.question)
+    run(id, next.turn)
   }
 
   function reset() {
@@ -80,12 +101,22 @@ export function Workspace() {
     window.scrollTo({ top: 0 })
   }
 
-  // ?q=... hace esa pregunta al entrar: un link a un análisis se puede
-  // compartir. La guarda evita la doble ejecución de efectos en desarrollo.
+  // ?q=... hace esa pregunta al entrar; ?f=[...] corre esos filtros (JSON),
+  // sin modelo: un link a un análisis se puede compartir y da siempre lo
+  // mismo. La guarda evita la doble ejecución de efectos en desarrollo.
   const askedFromUrl = useRef(false)
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("q")
-    if (q && !askedFromUrl.current) {
+    if (askedFromUrl.current) return
+    const params = new URLSearchParams(window.location.search)
+    const q = params.get("q")
+    const f = params.get("f")
+    if (f) {
+      askedFromUrl.current = true
+      try {
+        const filters = JSON.parse(f)
+        if (Array.isArray(filters)) analyze(filters)
+      } catch {}
+    } else if (q) {
       askedFromUrl.current = true
       ask(q)
     }
@@ -123,7 +154,7 @@ export function Workspace() {
 
         <main>
           {turns.length === 0 ? (
-            <Intro complete={complete} onAsk={ask} />
+            <Intro complete={complete} onAsk={ask} onAnalyze={analyze} />
           ) : (
             turns.map((t, i) => (
               <TurnView
@@ -131,8 +162,10 @@ export function Workspace() {
                 ref={i === turns.length - 1 ? lastTurnRef : undefined}
                 turn={t}
                 population={population}
+                busy={busy}
                 onRetry={() => retry(t.id)}
                 onAsk={ask}
+                onAnalyze={analyze}
               />
             ))
           )}

@@ -49,7 +49,38 @@ test("el CSV escapa comas y comillas y marca los recomendados", () => {
     recommendations: [{ pl_name: 'X "b", c' }],
   }
   const [header, row] = toCSV(analysis).trim().split("\n")
-  assert.ok(header.startsWith("rango,planeta,rareza"))
+  assert.ok(header.startsWith("rango,planeta,rareza_percentil"))
   assert.ok(row.startsWith('1,"X ""b"", c",0.5'))
   assert.ok(row.includes(",si,"))
+})
+
+test("los números se escriben como en Argentina o como en inglés", async () => {
+  const { parseNum } = await import("./format.mjs")
+  assert.equal(parseNum("1,5"), 1.5)
+  assert.equal(parseNum(" 2000 "), 2000)
+  assert.equal(parseNum("1.5"), 1.5)
+  assert.equal(parseNum(""), null)
+  assert.ok(Number.isNaN(parseNum("mucho")))
+})
+
+test("una condición editada tiene que poder aplicarse", async () => {
+  const { conditionError } = await import("./format.mjs")
+  const c = (o) => ({ column: "pl_rade", low: null, high: null, equals: null, ...o })
+  assert.equal(conditionError(c({ high: 1.6 })), null)
+  assert.match(conditionError(c({})), /límite/)
+  assert.match(conditionError(c({ low: 3, high: 1 })), /menor/)
+  assert.match(conditionError(c({ low: NaN })), /número/)
+  assert.equal(conditionError({ column: "discoverymethod", low: null, high: null, equals: "Transit" }), null)
+})
+
+test("el CSV dice en qué se comparó cada planeta y si está listo para proponer", () => {
+  const analysis = {
+    results: [{ pl_name: "Y b", anomaly_score: 0.99, compared_on: "sin_masa", tags: ["período ultracorto (< 1 día)"],
+                quality_status: "valor calculado", quality_flag: "", pl_tsm: 10, jwst_obs: 0 }],
+    recommendations: [{ pl_name: "Y b", mass_ready: false }],
+  }
+  const [header, row] = toCSV(analysis).trim().split("\n")
+  assert.ok(header.includes("comparado_en") && header.includes("etiquetas") && header.includes("masa_lista"))
+  assert.ok(row.includes("sin masa medida") && row.includes("período ultracorto"))
+  assert.ok(row.includes(",no,"))
 })

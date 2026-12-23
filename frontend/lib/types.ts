@@ -12,14 +12,18 @@ export type Result = {
   hostname?: string | null
   discoverymethod?: string | null
   disc_year?: number | null
-  anomaly_score: number
+  anomaly_score: number // percentil de rareza entre comparables, 0 a 1
+  compared_on?: "completo" | "sin_masa" | "sin_radio" | null
   anomaly_type: string
+  tags?: string[]
+  mass_source?: string | null
+  mass_rel_err?: number | null
   quality_status: string
   quality_flag: string
   pl_tsm: number | null
   pl_esm?: number | null
   jwst_obs: number
-  [column: string]: string | number | null | undefined
+  [column: string]: string | string[] | number | null | undefined
 }
 
 export type Recommendation = {
@@ -27,6 +31,8 @@ export type Recommendation = {
   pl_tsm: number
   tsm_percentile: number
   quality_status: string
+  mass_ready: boolean // masa medida con error < 50% (Batalha et al. 2019)
+  mass_rel_err?: number | null
 }
 
 export type Analysis = {
@@ -37,6 +43,7 @@ export type Analysis = {
   results: Result[]
   suspects: Result[]
   recommendations: Recommendation[]
+  comparable?: Record<string, number>
 }
 
 export type ChatResponse = {
@@ -57,6 +64,7 @@ export type Population = {
 export type Turn = {
   id: string
   question: string
+  filters?: Condition[] // si está, el turno son filtros editados (sin LLM)
   status: "loading" | "done" | "error"
   answer?: string
   intent?: string | null

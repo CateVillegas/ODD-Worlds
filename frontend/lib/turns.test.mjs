@@ -21,3 +21,11 @@ test("no se reintenta un turno que no falló", () => {
   const turns = [{ id: "1", question: "x", status: "done", answer: "y" }]
   assert.equal(retryTurn(turns, "1"), null)
 })
+
+test("reintentar un análisis con filtros editados conserva los filtros", () => {
+  const filters = [{ column: "pl_rade", low: 2, high: null, equals: null }]
+  const turns = [{ id: "1", question: "Filtros: radio ≥ 2", filters, status: "error", error: "500" }]
+  const { turns: next, turn } = retryTurn(turns, "1")
+  assert.deepEqual(next[0].filters, filters)
+  assert.deepEqual(turn.filters, filters)
+})

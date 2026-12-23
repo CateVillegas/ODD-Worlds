@@ -2,8 +2,8 @@
 
 import { forwardRef, useMemo } from "react"
 import type { Condition, Population, Result } from "@/lib/types"
-import { VARS, drivers, fmt, fmtAuto, maskFromConditions, methodLabel } from "@/lib/format.mjs"
-import { QualityBadge } from "@/components/analysis-view"
+import { LENS, VARS, drivers, fmt, fmtAuto, maskFromConditions, methodLabel } from "@/lib/format.mjs"
+import { QualityBadge, rarity } from "@/components/analysis-view"
 
 type Var = keyof typeof VARS
 const Z_MAX = 8 // tope visual de las barras; el valor exacto va al lado
@@ -31,7 +31,7 @@ export const PlanetCard = forwardRef<
         {planet.hostname} · {methodLabel(planet.discoverymethod)} · {planet.disc_year}
       </p>
       <div className="flags">
-        <QualityBadge status={planet.quality_status} />
+        <QualityBadge status={planet.quality_status} lens={planet.compared_on} />
         {planet.jwst_obs > 0 ? (
           <span className="badge q-jwst">JWST: {planet.jwst_obs} observaciones aprobadas</span>
         ) : (
@@ -39,11 +39,36 @@ export const PlanetCard = forwardRef<
         )}
       </div>
       {flag && <p className="qnote">{flag}</p>}
+      <p className="rarity-line">
+        Más raro que el <b className="mono">{rarity(planet.anomaly_score)}%</b> de los planetas comparables
+        {planet.compared_on && LENS[planet.compared_on] ? ` (${LENS[planet.compared_on]})` : ""}.
+      </p>
+      {planet.tags && planet.tags.length > 0 && (
+        <p className="tags">
+          {planet.tags.map((t) => (
+            <span className="tag" key={t}>
+              {t}
+            </span>
+          ))}
+        </p>
+      )}
 
       <h4>En qué es raro</h4>
       <div role="table" aria-label="Desvío por variable respecto de la mediana del grupo">
         {(Object.keys(VARS) as Var[]).map((v) => {
-          const z = Number(planet[`z_${v}`] ?? 0)
+          const raw = planet[`z_${v}`]
+          // Sin z: el valor lo calculó el archivo y no entró al modelo. Un 0
+          // diría "típico", que es otra cosa.
+          if (raw == null)
+            return (
+              <div className="zrow" role="row" key={v}>
+                <span role="rowheader">{VARS[v].label}</span>
+                <span className="zna" role="cell">
+                  calculada por el archivo · no se usa
+                </span>
+              </div>
+            )
+          const z = Number(raw)
           const w = (Math.min(Math.abs(z), Z_MAX) / Z_MAX) * 50
           return (
             <div className="zrow" role="row" key={v}>
@@ -106,7 +131,10 @@ function logTicks(lo: number, hi: number) {
   // Potencias de 10; si el rango es corto, también 2 y 5 de cada década.
   const out: number[] = []
   const mults = hi - lo < 1.5 ? [1, 2, 5] : [1]
-  for (let e = Math.floor(lo); e <= Math.ceil(hi); e++)
+  // Con muchas décadas (períodos de horas a millones de días) se etiqueta una
+  // de cada dos o tres: si no, los números se pisan.
+  const every = Math.max(1, Math.ceil((hi - lo) / 5))
+  for (let e = Math.floor(lo); e <= Math.ceil(hi); e += every)
     for (const m of mults) {
       const t = Math.log10(m) + e
       if (t >= lo && t <= hi) out.push(t)
