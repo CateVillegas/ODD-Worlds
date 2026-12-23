@@ -7,11 +7,13 @@ import { MessageContent } from "@/components/chat/message-content"
 import type { Conversation, Message } from "@/components/chat/types"
 import { retryFrom } from "@/lib/chat-retry.mjs"
 
+// Preguntas que el sistema sabe responder: dos de conocimiento (KB) y dos
+// de análisis (catálogo + modelo de anomalías).
 const suggestions = [
-  "Que exoplanetas estan en la zona habitable?",
-  "Como funciona el metodo de transito?",
-  "Buscame los mundos mas raros",
-  "Que tipos de planetas existen?",
+  "¿Qué es un júpiter caliente?",
+  "¿Cómo se descubren los exoplanetas?",
+  "Buscame los planetas gigantes más raros",
+  "¿Qué planetas rocosos raros se podrían observar?",
 ]
 
 function useOrbitChat(
@@ -125,8 +127,8 @@ export function ChatPanel({
                   Hablá con <span className="text-primary text-glow">ORBIT</span>
                 </h1>
                 <p className="mx-auto max-w-md text-pretty text-sm leading-relaxed text-muted-foreground">
-                  Tu especialista en exoplanetas. Preguntá sobre mundos confirmados del archivo de
-                  la NASA: composición, descubrimiento, habitabilidad y más.
+                  Encuentra los exoplanetas estadísticamente raros del archivo de la NASA, explica
+                  en qué son raros y cuáles todavía se pueden observar.
                 </p>
               </div>
               <div className="grid w-full max-w-xl gap-2 sm:grid-cols-2">
