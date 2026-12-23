@@ -29,7 +29,11 @@ from odd_worlds.catalog.filters import (
 
 
 MAX_RELAX_ATTEMPTS = 3
-MIN_SUBSET = 50
+# Por debajo de 100 planetas el orden general se mantiene, pero el tope del
+# ranking (lo que ve el usuario) cambia mucho entre submuestras: con 50, la
+# mediana del top 10% compartido con un modelo entrenado sobre toda la
+# población es 0.6; con 100, 0.8. Ver reports/min_subset.md.
+MIN_SUBSET = 100
 
 
 # ── estado del grafo ─────────────────────────────────────────

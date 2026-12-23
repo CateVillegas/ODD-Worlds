@@ -35,7 +35,7 @@ Técnico pero explicado simple: para estudiar antes de la entrevista y como base
 
 ### Por qué un grafo y no una cadena lineal
 
-El flujo tiene un ciclo: si la consulta deja muy pocos planetas (< 50), el sistema afloja los filtros y vuelve a consultar, hasta 3 veces. Una cadena lineal no puede hacer eso. LangGraph permite definir ese ciclo como código testeable.
+El flujo tiene un ciclo: si la consulta deja muy pocos planetas (< 100), el sistema afloja los filtros y vuelve a consultar, hasta 3 veces. Una cadena lineal no puede hacer eso. LangGraph permite definir ese ciclo como código testeable.
 
 ### El LLM interpreta; el código decide
 
@@ -169,16 +169,18 @@ Sobre el catálogo completo (`reports/catalog_profile.md`): valor calculado 3944
 
 El grafo corre Isolation Forest sobre el subconjunto filtrado de cada pregunta: un planeta puede ser normal entre todos y rarísimo entre los terrestres. Consecuencia que hay que saber decir: los scores no son comparables entre consultas (están normalizados dentro de cada subconjunto).
 
-### Tamaño mínimo: 50, y lo que dice la evidencia
+### Tamaño mínimo: 100 planetas (empezó en 50)
 
 `reports/min_subset.md`: para cada n, 30 submuestras al azar; se compara el ranking del modelo entrenado solo con esos n planetas contra el de un modelo entrenado con toda la población, sobre los mismos planetas. Dos poblaciones: el catálogo completo y planetas con R ≤ 4.
 
 - El orden general se conserva bien incluso con pocos planetas (Spearman mediano 0.91 con n=20 en el catálogo completo).
-- Lo que importa es el **tope** del ranking: con n=50 el top 10% compartido tiene mediana 0.6 (catálogo completo) y 0.8 (R ≤ 4); con n=100, 0.8 y 0.85.
+- Lo que importa es el **tope** del ranking, que es lo que ve el usuario: con n=50 el top 10% compartido tiene mediana 0.6 (catálogo completo) y 0.8 (R ≤ 4); con n=100, 0.8 y 0.85.
 
-El piso de 50 es una decisión de producto vigente. La evidencia sugiere que entre 50 y 100 el tope todavía es inestable.
+**Decisión (diciembre):** el piso pasó de 50 a 100. Con 50, de cada 10 planetas que el sistema muestra arriba, la mitad de las veces solo 6 o menos coinciden con los que mostraría un modelo con toda la información. Para una herramienta que recomienda dónde gastar tiempo de telescopio, eso es demasiado azar. Costo: más preguntas terminan en "datos insuficientes" o en filtros aflojados; el sistema lo dice en los dos casos. Test: `test_entre_50_y_100_planetas_no_se_puntua`.
 
-**Corrección:** la v1 justificaba el 50 con "la fracción de planetas con score > 0,5". Esa métrica baja al crecer n aunque el ranking sea igual de bueno (con más puntos aparecen extremos más extremos y el máximo normalizado se estira): no medía confiabilidad.
+**Por qué Spearman solo no alcanzaba:** Spearman mide si *todo* el orden se parece. Pero un ranking puede tener 0.96 de Spearman y aun así cambiar quién está arriba, porque arriba hay pocos puntos y se pesan igual que los cientos de abajo. Por eso se mide también el top compartido.
+
+**Corrección de la v1:** justificaba el 50 con "la fracción de planetas con score > 0,5". Esa métrica baja al crecer n aunque el ranking sea igual de bueno (con más puntos aparecen extremos más extremos y el máximo normalizado se estira): no medía confiabilidad.
 
 ---
 
@@ -200,12 +202,12 @@ Todo se persiste con el checkpointer de SQLite, así que **solo valores serializ
 - **score**: `analyze()`, el pipeline único de features, score, atribución y calidad.
 - **observability**: del top, recomienda los no sospechosos, sin observaciones JWST aprobadas y con TSM, ordenados por TSM con su percentil en el catálogo. No usa umbrales propios.
 - **report**: redacta con números y recomendaciones. Si Gemini falla, cae a una plantilla con los mismos números.
-- **insufficient**: < 50 planetas y no queda nada que aflojar. Plantilla, sin LLM.
+- **insufficient**: < 100 planetas y no queda nada que aflojar. Plantilla, sin LLM.
 - **followup**, **greeting**, **ask_user**, **cant_filter**.
 
 ### El ciclo
 
-Después de `query`: si hay ≥ 50 planetas → `score`. Si hay menos y quedan intentos y algo que aflojar → `relax` → `query`. Si no → `insufficient`. **Nunca puntúa con datos insuficientes y nunca queda colgado.** (En la v1, al agotar los intentos iba a `score` igual: con 0 planetas crasheaba.)
+Después de `query`: si hay ≥ 100 planetas → `score`. Si hay menos y quedan intentos y algo que aflojar → `relax` → `query`. Si no → `insufficient`. **Nunca puntúa con datos insuficientes y nunca queda colgado.** (En la v1, al agotar los intentos iba a `score` igual: con 0 planetas crasheaba.)
 
 ### Gemini: razonamiento mínimo
 
@@ -242,7 +244,7 @@ Bug corregido en el frontend: "Reintentar" recortaba desde el último mensaje de
 | hallazgo | corrección | evidencia |
 |---|---|---|
 | Todo análisis fallaba con el checkpointer (DataFrame no serializable) | estado solo con valores serializables | `tests/test_persistence.py` |
-| Con < 50 planetas tras 3 intentos se puntuaba igual (con 0, crash) | nodo `insufficient` | `tests/test_cycle.py` |
+| Con pocos planetas tras 3 intentos se puntuaba igual (con 0, crash) | nodo `insufficient` | `tests/test_cycle.py` |
 | `relax` no aflojaba `between`/`eq` y escalaba 30% lineal | intervalos, percentiles, "antes → después" | `tests/test_cycle.py` |
 | Filtros del LLM sin validar (un número como texto crasheaba) | `FilterSpec` + salida estructurada | `tests/test_filters.py` |
 | Fallo de parseo → catálogo entero sin avisar | `cant_filter` | `tests/test_filters.py` |
@@ -268,6 +270,5 @@ Línea de base de la v1 congelada en `reports/baseline_v1.json` (top 20 y fecha 
 
 - [ ] Escribir los 30 casos de `evals/cases.jsonl` y correr el evaluador.
 - [ ] Experimento: ranking con todos los planetas vs solo los medidos (con controles al azar del mismo tamaño).
-- [ ] Revisar el piso de 50 a la luz de `reports/min_subset.md`.
 - [ ] Umbrales de TSM por tamaño de Kempton+2018 para que "recomendado" exija un mínimo de observabilidad.
 - [ ] Modelar la excentricidad solo entre los planetas que la tienen medida.

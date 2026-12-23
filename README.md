@@ -33,12 +33,12 @@ flowchart TD
     route -->|confianza baja| ask_user --> E
     parse_filters -->|no se pudo interpretar| cant_filter --> E
     parse_filters --> query
-    query -->|≥ 50 planetas| score --> observability --> report --> E
-    query -->|< 50 y quedan intentos| relax --> query
-    query -->|< 50 y nada que aflojar| insufficient --> E
+    query -->|≥ 100 planetas| score --> observability --> report --> E
+    query -->|< 100 y quedan intentos| relax --> query
+    query -->|< 100 y nada que aflojar| insufficient --> E
 ```
 
-- **El ciclo:** si los filtros dejan menos de 50 planetas, `relax` afloja la condición que más limita (10 percentiles del catálogo por vez, hasta 3 veces) y lo anota. Si no alcanza, responde que no hay datos suficientes. **Nunca puntúa con datos insuficientes y nunca queda colgado.**
+- **El ciclo:** si los filtros dejan menos de 100 planetas, `relax` afloja la condición que más limita (10 percentiles del catálogo por vez, hasta 3 veces) y lo anota. Si no alcanza, responde que no hay datos suficientes. **Nunca puntúa con datos insuficientes y nunca queda colgado.**
 - **Salida estructurada validada:** la intención y los filtros vuelven del LLM como JSON validado con pydantic (columnas permitidas, tipos, intervalos coherentes). Si no valida, el sistema lo dice en vez de adivinar.
 - **Base de conocimiento:** para quien no sabe qué preguntar. Búsqueda híbrida (BM25 + embeddings multilingües locales, fusionados con Reciprocal Rank Fusion) sobre páginas de la NASA, la documentación de columnas del archivo y [`rareza.md`](data/kb/raw/rareza.md), un documento propio con fuentes. Las respuestas terminan con dos preguntas que el sistema sí puede analizar.
 - **Conversaciones persistidas** en SQLite con el checkpointer de LangGraph: se puede preguntar por los resultados del análisis anterior.
@@ -56,7 +56,7 @@ Detalle completo en la [bitácora](BITACORA.md). Cada número de esta sección s
 
 **500 árboles, con un criterio fijado de antemano:** la menor cantidad cuyo peor caso entre 10 semillas comparte al menos 18 del top 20 con una referencia de 5000 árboles. → [`reports/stability.md`](reports/stability.md)
 
-**¿Desde cuántos planetas se puede puntuar?** Con submuestras al azar, el orden general se conserva bien incluso con 20 planetas, pero el *tope* del ranking (lo que el usuario ve) es inestable hasta las ~100. El piso actual de 50 es una decisión de producto y la evidencia sugiere subirlo. → [`reports/min_subset.md`](reports/min_subset.md)
+**¿Desde cuántos planetas se puede puntuar?** Con submuestras al azar, el orden general se conserva bien incluso con 20 planetas, pero el *tope* del ranking (lo que el usuario ve) cambia mucho: con 50 planetas, la mediana del top 10% compartido con la referencia es 0.6; con 100, 0.8. El piso empezó en 50 y se subió a 100 por esta medición. → [`reports/min_subset.md`](reports/min_subset.md)
 
 **BM25 solo para identificadores.** El usuario pregunta en español y casi todo el corpus está en inglés: BM25 sobre palabras comunes empeoraba la búsqueda híbrida por debajo de la semántica sola. Se restringió a términos que no dependen del idioma (`pl_orbeccen`, `TRAPPIST-1`) y el resto lo decide el embedding. Cada cambio se midió contra 26 consultas etiquetadas. → [`reports/retrieval.md`](reports/retrieval.md)
 

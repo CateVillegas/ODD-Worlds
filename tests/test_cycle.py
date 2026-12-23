@@ -33,7 +33,7 @@ def test_insuficiente_no_gasta_llamadas_de_redaccion(catalog, fake_llm):
     assert len(fake_llm.prompts) == 2
 
 
-def test_relax_amplia_intervalos_y_llega_a_50(catalog, fake_llm):
+def test_relax_amplia_intervalos_y_llega_al_minimo(catalog, fake_llm):
     mediana = float(catalog.pl_rade.median())
     r = _ask(fake_llm, [{"column": "pl_rade", "low": mediana, "high": mediana * 1.0001}])
     assert r["subset_size"] >= MIN_SUBSET
@@ -72,3 +72,13 @@ def test_relax_step_quita_el_limite_al_llegar_al_extremo():
     nuevo, nota = relax_step(df, [{"column": "pl_rade", "low": None, "high": 95.0, "equals": None}])
     assert nuevo == []
     assert "sin límite" in nota
+
+
+def test_entre_50_y_100_planetas_no_se_puntua(catalog, fake_llm):
+    # reports/min_subset.md: con 50 planetas la mediana del top 10% compartido
+    # con la referencia es 0.6; con 100, 0.8. Por debajo de 100 el tope del
+    # ranking, que es lo que ve el usuario, todavía es inestable.
+    r = _ask(fake_llm, [{"column": "discoverymethod", "equals": "Radial Velocity"}])
+    assert 50 <= r["subset_size"] < 100
+    assert not any(s.startswith("score") for s in r["trace"])
+    assert "insufficient" in r["trace"][-1]
