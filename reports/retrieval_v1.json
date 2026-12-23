@@ -1,0 +1,437 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "f782d47",
+  "k": 5,
+  "kb": {
+    "chunks": 130,
+    "by_kind": {
+      "concepto": 71,
+      "columna": 59
+    },
+    "max_seq_length": 128,
+    "truncated_chunks": 35
+  },
+  "summary": {
+    "total": {
+      "n": 26,
+      "hit@5": 0.5,
+      "recall@5": 0.44,
+      "mrr@5": 0.3
+    },
+    "columna por concepto": {
+      "n": 4,
+      "hit@5": 0.25,
+      "recall@5": 0.25,
+      "mrr@5": 0.05
+    },
+    "columna usada por el sistema": {
+      "n": 3,
+      "hit@5": 0.0,
+      "recall@5": 0.0,
+      "mrr@5": 0.0
+    },
+    "documento propio": {
+      "n": 3,
+      "hit@5": 1.0,
+      "recall@5": 0.83,
+      "mrr@5": 0.75
+    },
+    "nombre propio en español": {
+      "n": 1,
+      "hit@5": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 1.0
+    },
+    "paráfrasis coloquial": {
+      "n": 1,
+      "hit@5": 0.0,
+      "recall@5": 0.0,
+      "mrr@5": 0.0
+    },
+    "semántica": {
+      "n": 6,
+      "hit@5": 0.5,
+      "recall@5": 0.39,
+      "mrr@5": 0.14
+    },
+    "semántica multilingüe": {
+      "n": 6,
+      "hit@5": 0.5,
+      "recall@5": 0.44,
+      "mrr@5": 0.24
+    },
+    "término exacto": {
+      "n": 2,
+      "hit@5": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 1.0
+    }
+  },
+  "rows": [
+    {
+      "query": "qué es un júpiter caliente",
+      "kind": "semántica multilingüe",
+      "hit": true,
+      "recall": 0.6666666666666666,
+      "rr": 1.0,
+      "top": [
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "nasa_gas_giant — The Basics",
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — Qué variables se miran",
+        "nasa_super_earth — Super-Earths and mini-Neptunes"
+      ]
+    },
+    {
+      "query": "planetas que se achicharran pegados a su estrella",
+      "kind": "paráfrasis coloquial",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Llamaradas de Furia",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_is_earth_an_oddball — Introducción",
+        "nasa_super_earth — Super-Earths and mini-Neptunes",
+        "nasa_strange_new_worlds — TOI-3757 b — Marshmallow planet"
+      ]
+    },
+    {
+      "query": "pl_orbeccen",
+      "kind": "término exacto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_orbeccen",
+        "definicion_de_rareza — Qué variables se miran",
+        "nasa_archive_columns — pl_refname",
+        "nasa_archive_columns — pl_orbper_reflink",
+        "nasa_archive_columns — pl_cmasse"
+      ]
+    },
+    {
+      "query": "qué significa pl_tsm",
+      "kind": "término exacto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_tsm",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre"
+      ]
+    },
+    {
+      "query": "qué es la temperatura de equilibrio de un planeta",
+      "kind": "columna por concepto",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — Qué variables se miran",
+        "nasa_gas_giant — Llamaradas de Furia",
+        "nasa_super_earth — Climate patterns of a super-Earth",
+        "nasa_super_earth — Super-Earths and mini-Neptunes"
+      ]
+    },
+    {
+      "query": "qué quiere decir la excentricidad de una órbita",
+      "kind": "columna por concepto",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó"
+      ]
+    },
+    {
+      "query": "masa mínima msini",
+      "kind": "columna por concepto",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "nasa_exoplanets_overview — NASA’s Tally of Planets Outside Our Solar System Reaches 6,000",
+        "nasa_exoplanets_overview — Overview"
+      ]
+    },
+    {
+      "query": "densidad del planeta en el catálogo",
+      "kind": "columna por concepto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.2,
+      "top": [
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_gas_giant — Lluvia de Terror",
+        "nasa_archive_columns — pl_ratror",
+        "nasa_archive_columns — pl_dens"
+      ]
+    },
+    {
+      "query": "qué significa que un planeta sea controvertido",
+      "kind": "columna usada por el sistema",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó"
+      ]
+    },
+    {
+      "query": "temperatura efectiva de la estrella",
+      "kind": "columna usada por el sistema",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Llamaradas de Furia",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Qué variables se miran",
+        "nasa_gas_giant — Lluvia de Terror",
+        "nasa_super_earth — Climate patterns of a super-Earth"
+      ]
+    },
+    {
+      "query": "método de descubrimiento de un planeta",
+      "kind": "columna usada por el sistema",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_planet_types — Discovery Alert: Exoplanet Candidate HD 137010 b",
+        "nasa_exoplanets_overview — NASA’s Tally of Planets Outside Our Solar System Reaches 6,000",
+        "definicion_de_rareza — Qué variables se miran",
+        "nasa_what_is_an_exoplanet — Explore TRAPPIST-1"
+      ]
+    },
+    {
+      "query": "qué es una súper Tierra",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 0.3333333333333333,
+      "rr": 0.25,
+      "top": [
+        "nasa_gas_giant — Lluvia de Terror",
+        "nasa_planet_types — Introducción",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_super_earth — 5 Key Super-Earth Planet Facts",
+        "definicion_de_rareza — La idea"
+      ]
+    },
+    {
+      "query": "qué son los mini Neptunos",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.3333333333333333,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_gas_giant — Llamaradas de Furia",
+        "nasa_super_earth — Super-Earths and mini-Neptunes",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre"
+      ]
+    },
+    {
+      "query": "cómo se descubren los exoplanetas",
+      "kind": "semántica",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La idea",
+        "nasa_exoplanets_overview — 30 Years of Exoplanets",
+        "nasa_exoplanets_overview — ‘We Are Seekers’ — And We Have Confirmed More Than 6,000 Worlds Beyond Our Own",
+        "nasa_exoplanets_overview — Exoplanet Catalog",
+        "nasa_what_is_an_exoplanet — Explore TRAPPIST-1"
+      ]
+    },
+    {
+      "query": "diferencia entre planeta confirmado y candidato",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.25,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_exoplanets_overview — ‘We Are Seekers’ — And We Have Confirmed More Than 6,000 Worlds Beyond Our Own",
+        "definicion_de_rareza — La idea",
+        "nasa_what_is_an_exoplanet — Confirmed vs. Candidate",
+        "nasa_planet_types — Discovery Alert: Exoplanet Candidate HD 137010 b"
+      ]
+    },
+    {
+      "query": "cómo se les pone nombre a los exoplanetas",
+      "kind": "semántica",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La idea",
+        "nasa_strange_new_worlds — TOI-3757 b — Marshmallow planet",
+        "nasa_planet_types — Introducción",
+        "nasa_strange_new_worlds — GJ 436 b — Mysteriously missing methane",
+        "nasa_planet_types — Exoplanet discovery – and mystery"
+      ]
+    },
+    {
+      "query": "la Tierra es un planeta raro o solo es difícil encontrar otros parecidos",
+      "kind": "semántica",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "definicion_de_rareza — Qué considera raro este sistema"
+      ]
+    },
+    {
+      "query": "qué es el hueco de Fulton en los radios",
+      "kind": "nombre propio en español",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_gas_giant — Llamaradas de Furia",
+        "definicion_de_rareza — Qué variables se miran",
+        "nasa_exoplanets_overview — NASA Launches ‘Discovery Machine,’ the Nancy Grace Roman Space Telescope"
+      ]
+    },
+    {
+      "query": "raro en el catálogo es lo mismo que raro en el universo",
+      "kind": "documento propio",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "definicion_de_rareza — La idea"
+      ]
+    },
+    {
+      "query": "cómo calcula el sistema si un planeta es raro",
+      "kind": "documento propio",
+      "hit": true,
+      "recall": 0.5,
+      "rr": 0.25,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "definicion_de_rareza — Cómo se calcula",
+        "definicion_de_rareza — Qué variables se miran"
+      ]
+    },
+    {
+      "query": "qué variables mira el sistema",
+      "kind": "documento propio",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Cómo se calcula",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "nasa_what_is_an_exoplanet — Explore TRAPPIST-1",
+        "nasa_exoplanets_overview — Exoplanet Catalog"
+      ]
+    },
+    {
+      "query": "planeta que orbita alrededor de dos estrellas",
+      "kind": "semántica multilingüe",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.25,
+      "top": [
+        "nasa_gas_giant — Llamaradas de Furia",
+        "nasa_super_earth — Super-Earths and mini-Neptunes",
+        "nasa_planet_types — Discovery Alert: Exoplanet Candidate HD 137010 b",
+        "nasa_strange_new_worlds — Kepler-16 b — one planet, two stars",
+        "nasa_strange_new_worlds — WASP-12 b — Being eaten by parent star"
+      ]
+    },
+    {
+      "query": "planeta liviano como un malvavisco",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_planet_types — A galaxy of stars – and planets",
+        "nasa_planet_types — Introducción",
+        "nasa_strange_new_worlds — WASP-12 b — Being eaten by parent star"
+      ]
+    },
+    {
+      "query": "planeta donde llueve vidrio",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_what_is_an_exoplanet — Explore TRAPPIST-1",
+        "nasa_planet_types — A galaxy of stars – and planets",
+        "nasa_strange_new_worlds — Kepler-452 b — Earth's older cousin"
+      ]
+    },
+    {
+      "query": "planeta que se está comiendo su estrella",
+      "kind": "semántica multilingüe",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.2,
+      "top": [
+        "nasa_gas_giant — Llamaradas de Furia",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_planet_types — A galaxy of stars – and planets",
+        "nasa_gas_giant — Lluvia de Terror",
+        "nasa_strange_new_worlds — WASP-12 b — Being eaten by parent star"
+      ]
+    },
+    {
+      "query": "los gigantes gaseosos cambian de órbita con el tiempo",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Llamaradas de Furia",
+        "nasa_planet_types — Introducción",
+        "nasa_super_earth — Climate patterns of a super-Earth",
+        "nasa_planet_types — Types of exoplanets",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre"
+      ]
+    }
+  ]
+}
