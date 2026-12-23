@@ -85,7 +85,8 @@ def main(tag: str | None):
     md += [f"- **{r['query']}** → recibió: {'; '.join(r['top'][:3])}…" for r in misses] or ["(ninguna)"]
 
     name = f"retrieval_{tag}" if tag else "retrieval"
-    write(name, {"k": K, "kb": kb_info, "summary": summary, "rows": rows}, "\n".join(md) + "\n")
+    command = "python -m experiments.retrieval" + (f" --tag {tag}" if tag else "")
+    write(name, {"k": K, "kb": kb_info, "summary": summary, "rows": rows}, "\n".join(md) + "\n", command)
 
 
 if __name__ == "__main__":

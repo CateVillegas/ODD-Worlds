@@ -28,11 +28,12 @@ def commit() -> str:
     return r.stdout.strip() + ("-dirty" if dirty else "")
 
 
-def write(name: str, data: dict, markdown: str) -> None:
+def write(name: str, data: dict, markdown: str, command: str | None = None) -> None:
     REPORTS.mkdir(exist_ok=True)
     data = {**catalog_info(), "code_commit": commit(), **data}
     (REPORTS / f"{name}.json").write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    header = (f"_Generado por `python -m experiments.{name}` · catálogo del "
+    command = command or f"python -m experiments.{name}"
+    header = (f"_Generado por `{command}` · catálogo del "
               f"{data['catalog_downloaded_utc'][:10]} ({data['catalog_rows']} planetas) · "
               f"código en {data['code_commit']}_\n\n")
     (REPORTS / f"{name}.md").write_text(header + markdown, encoding="utf-8")
