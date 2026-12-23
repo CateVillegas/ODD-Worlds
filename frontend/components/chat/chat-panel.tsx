@@ -5,6 +5,7 @@ import { ArrowUp, Orbit, RefreshCw, Sparkles, TriangleAlert } from "lucide-react
 import { Button } from "@/components/ui/button"
 import { MessageContent } from "@/components/chat/message-content"
 import type { Conversation, Message } from "@/components/chat/types"
+import { retryFrom } from "@/lib/chat-retry.mjs"
 
 const suggestions = [
   "Que exoplanetas estan en la zona habitable?",
@@ -64,13 +65,10 @@ function useOrbitChat(
   )
 
   const regenerate = useCallback(() => {
-    const lastUser = [...messages].reverse().find((m) => m.role === "user")
-    if (!lastUser) return
-    setMessages((prev) => {
-      const idx = prev.lastIndexOf(prev.findLast((m) => m.role === "assistant")!)
-      return idx >= 0 ? prev.slice(0, idx) : prev
-    })
-    sendMessage(lastUser.content)
+    const retry = retryFrom(messages)
+    if (!retry) return
+    setMessages(retry.history)
+    sendMessage(retry.text)
   }, [messages, sendMessage])
 
   return { messages, sendMessage, status, error, regenerate }
