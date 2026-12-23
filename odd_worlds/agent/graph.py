@@ -278,8 +278,10 @@ def relax(state: State) -> State:
 
 def score(state: State) -> State:
     """Corre Isolation Forest y atribución sobre el subconjunto."""
-    df = apply_filters(catalog.complete_catalog(), state.get("filters", []))
-    scored = analyze(df)
+    full = catalog.complete_catalog()
+    df = apply_filters(full, state.get("filters", []))
+    # La rareza se mide dentro de la pregunta; la calidad, contra el catálogo.
+    scored = analyze(df, reference=full)
 
     n_flagged = (scored.head(10)["quality_status"] != "ok").sum()
     n_combo = (scored.head(10)["anomaly_type"] == "combinación").sum()

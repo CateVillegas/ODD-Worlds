@@ -135,12 +135,17 @@ def attribute(X: pd.DataFrame) -> pd.DataFrame:
 
 
 def analyze(df: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
-            random_state: int = 42, features: list[str] | None = None) -> pd.DataFrame:
+            random_state: int = 42, features: list[str] | None = None,
+            reference: pd.DataFrame | None = None) -> pd.DataFrame:
     """El pipeline completo sobre un subconjunto, en un solo lugar.
 
     Lo usan el grafo, el CLI y los experimentos: antes cada uno repetía los
     pasos y la atribución terminó calculándose en otra escala que el score.
     Devuelve una copia ordenada de más a menos raro.
+
+    reference: la población contra la que se juzga si un error de medición
+    es grande (el catálogo completo, en el grafo). La rareza es relativa a
+    la pregunta; la calidad de una medición no. Sin reference se usa df.
     """
     df = df.copy()
     X = prepare_features(df, features)
@@ -149,7 +154,8 @@ def analyze(df: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
     df = pd.concat([df, z], axis=1)
     z_cols = z.columns.tolist()
     df["anomaly_type"] = df.apply(lambda row: top_two_drivers(row, z_cols), axis=1)
-    df = pd.concat([df, flag_quality(df, X)], axis=1)
+    sigma = robust_sigma(prepare_features(reference, features)) if reference is not None else None
+    df = pd.concat([df, flag_quality(df, X, sigma)], axis=1)
     return df.sort_values("anomaly_score", ascending=False)
 
 
@@ -189,7 +195,7 @@ def _model_space_error(df: pd.DataFrame, col: str) -> pd.Series:
     return err
 
 
-def flag_quality(df: pd.DataFrame, X: pd.DataFrame) -> pd.DataFrame:
+def flag_quality(df: pd.DataFrame, X: pd.DataFrame, sigma: pd.Series | None = None) -> pd.DataFrame:
     """Estado de calidad de cada planeta. Marca, no descarta.
 
     Cuatro estados, en orden de gravedad (se reporta el más grave):
@@ -200,8 +206,13 @@ def flag_quality(df: pd.DataFrame, X: pd.DataFrame) -> pd.DataFrame:
     - "sin error reportado": alguna variable no trae incertidumbre. Antes
       contaba como limpio porque NaN > umbral da False.
     - "ok": medido, con errores reportados y razonables.
+
+    sigma: dispersión de referencia por variable. Si no se pasa, la de X;
+    el grafo pasa la del catálogo completo para que el estado de un planeta
+    no cambie según la pregunta.
     """
-    sigma = robust_sigma(X)
+    if sigma is None:
+        sigma = robust_sigma(X)
     suspect = [[] for _ in range(len(df))]
     missing = [[] for _ in range(len(df))]
 
