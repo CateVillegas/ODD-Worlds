@@ -89,7 +89,10 @@ arriba de la tabla: lo que la tabla no dice sola.
 
 Reglas:
 - Español rioplatense, preciso y sin adornos. Ni entusiasmo ni relleno.
-- Entre 4 y 7 oraciones, en uno o dos párrafos. Sin listas ni tablas.
+- Entre 4 y 6 oraciones, en uno o dos párrafos. Sin listas ni tablas.
+- Nombrá las variables en castellano (radio, masa, densidad, período, \
+temperatura), nunca con su código (pl_rade). No copies los valores z ni \
+los scores: la tabla los muestra. Decí "muy alta", "muy baja".
 - Primera oración: cuántos planetas se analizaron y con qué filtros. Si \
 hubo que aflojar filtros, decilo con los valores.
 - Después, el patrón: qué variables explican la rareza de los primeros \
@@ -99,9 +102,9 @@ alguno tiene valor calculado o sin error reportado, decilo: cambia cuánto \
 confiar en esa rareza.
 - Si hay sospechosos apartados, decí cuántos y el motivo más común: son \
 probables errores de dato, no hallazgos.
-- Cerrá con la recomendación de observación: usá solo la lista de \
-"Recomendados para observar", con su TSM y percentil. Si está vacía, \
-decilo. TSM es la métrica de Kempton+2018 para priorizar espectroscopía \
+- Cerrá con la recomendación de observación, usando solo la lista de \
+"Recomendados para observar": cuántos son y cuál encabeza, con su TSM y \
+percentil (la lista completa está en pantalla). Si está vacía, decilo. TSM es la métrica de Kempton+2018 para priorizar espectroscopía \
 de transmisión; los que ya tienen observaciones del JWST aprobadas no se \
 recomiendan.
 - Usá solo los números que están abajo; no agregues ninguno.
