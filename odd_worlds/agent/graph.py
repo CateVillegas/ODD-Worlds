@@ -102,7 +102,7 @@ def _step(state: State, msg: str) -> list[str]:
 
 def _to_records(df: pd.DataFrame) -> list[dict]:
     """Top N como lista de dicts con tipos nativos (serializable)."""
-    cols = ["pl_name", "anomaly_score", "anomaly_type", "quality_flag", *FEATURES,
+    cols = ["pl_name", "anomaly_score", "anomaly_type", "quality_status", "quality_flag", *FEATURES,
             "pl_tsm", "pl_esm"]
     cols = [c for c in cols if c in df.columns]
     out = df.head(TOP_N)[cols].astype(object).where(df.head(TOP_N)[cols].notna(), None)
@@ -113,7 +113,8 @@ def _format_scored(results: list[dict], top_n: int = 10) -> str:
     """Formatea los resultados del scoring para el prompt de reporte."""
     lines = []
     for i, row in enumerate(results[:top_n], 1):
-        flag = f" ⚠ {row['quality_flag']}" if row.get("quality_flag", "") else ""
+        status = row.get("quality_status", "ok")
+        flag = f" [{status}: {row['quality_flag']}]" if status != "ok" else " [ok]"
         lines.append(
             f"{i}. {row['pl_name']} — score={row['anomaly_score']:.3f}, "
             f"drivers={row['anomaly_type']}{flag}\n"
@@ -240,10 +241,10 @@ def score(state: State) -> State:
     df = apply_filters(catalog.complete_catalog(), state.get("filters", []))
     scored = analyze(df)
 
-    n_flagged = (scored.head(10)["quality_flag"] != "").sum()
+    n_flagged = (scored.head(10)["quality_status"] != "ok").sum()
     n_combo = (scored.head(10)["anomaly_type"] == "combinación").sum()
     return {"results": _to_records(scored),
-            "trace": _step(state, f"score → top 10: {n_flagged} flagged, {n_combo} combinación")}
+            "trace": _step(state, f"score → top 10: {n_flagged} no-ok, {n_combo} combinación")}
 
 
 def observability(state: State) -> State:

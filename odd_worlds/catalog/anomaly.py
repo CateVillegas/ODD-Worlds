@@ -99,6 +99,15 @@ def score_anomalies(X: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
     return score
 
 
+def robust_sigma(X: pd.DataFrame) -> pd.Series:
+    """Dispersión robusta por variable (MAD escalada; desvío si la MAD es 0)."""
+    out = {}
+    for col in FEATURES:
+        mad = MAD_TO_SIGMA * (X[col] - X[col].median()).abs().median()
+        out[col] = mad if mad > 0 else X[col].std()
+    return pd.Series(out)
+
+
 def attribute(X: pd.DataFrame) -> pd.DataFrame:
     """Z-score robusto por variable: cuántas dispersiones se aleja de la mediana.
 
@@ -108,15 +117,10 @@ def attribute(X: pd.DataFrame) -> pd.DataFrame:
     porque son robustos a outliers — justamente lo que estamos buscando.
     """
     X = X[FEATURES]
+    sigma = robust_sigma(X)
     zscores = pd.DataFrame(index=X.index)
     for col in FEATURES:
-        median = X[col].median()
-        # 1,4826 convierte la MAD en un estimador del desvío estándar para
-        # datos normales. Sin ese factor, "z > 3" equivalía a ~2σ.
-        mad = MAD_TO_SIGMA * (X[col] - median).abs().median()
-        if mad == 0:
-            mad = X[col].std()
-        zscores[f"z_{col}"] = ((X[col] - median) / mad).abs()
+        zscores[f"z_{col}"] = ((X[col] - X[col].median()) / sigma[col]).abs()
 
     return zscores
 
@@ -136,7 +140,7 @@ def analyze(df: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
     df = pd.concat([df, z], axis=1)
     z_cols = z.columns.tolist()
     df["anomaly_type"] = df.apply(lambda row: top_two_drivers(row, z_cols), axis=1)
-    df["quality_flag"] = flag_quality(df)
+    df = pd.concat([df, flag_quality(df, X)], axis=1)
     return df.sort_values("anomaly_score", ascending=False)
 
 
@@ -154,41 +158,79 @@ def top_two_drivers(row: pd.Series, z_cols: list[str]) -> str:
     return ", ".join(top)
 
 
-def flag_quality(df: pd.DataFrame) -> pd.Series:
-    """Marca planetas con datos sospechosos. No los descarta — los etiqueta.
+# Una incertidumbre de medición mayor que media dispersión de la población
+# (en la escala del modelo) hace que no se sepa dónde cae el planeta en la
+# distribución: su intervalo de ±2 errores cubre ±1σ de la población.
+UNCERTAINTY_FRACTION = 0.5
 
-    Tres señales de sospecha:
-    - pl_controv_flag == 1: la comunidad cuestionó la confirmación
-    - densidad fuera de rango físico (> 30 g/cm³ o < 0.01): no existe
-      material conocido con esas densidades a escala planetaria
-    - incertidumbre relativa > 50% en alguna de las 6 variables: la
-      medición es tan imprecisa que el valor podría ser cualquier cosa
+# Densidades sin material conocido a escala planetaria.
+DENSITY_RANGE = (0.01, 30.0)
+
+
+def _model_space_error(df: pd.DataFrame, col: str) -> pd.Series:
+    """Error de medición expresado en la escala que ve el modelo.
+
+    Antes se usaba error relativo (err/valor > 50%), que explota cuando el
+    valor es cercano a cero (excentricidad) y no tiene relación con lo que
+    el modelo considera "lejos".
     """
-    flags: list[str] = []
-    for _, row in df.iterrows():
-        warnings = []
+    err = np.fmax(df[f"{col}err1"].abs(), df[f"{col}err2"].abs())
+    if col in LOG_COLS:
+        return np.log10(1 + err / df[col].abs().clip(lower=1e-6))
+    return err
 
-        if row.get("pl_controv_flag") == 1:
-            warnings.append("controvertido")
 
-        if row["pl_dens"] > 30 or row["pl_dens"] < 0.01:
-            warnings.append(f"densidad fuera de rango ({row['pl_dens']:.2f})")
+def flag_quality(df: pd.DataFrame, X: pd.DataFrame) -> pd.DataFrame:
+    """Estado de calidad de cada planeta. Marca, no descarta.
 
-        # Incertidumbre relativa alta en alguna variable del modelo
-        for col in FEATURES:
-            err1 = f"{col}err1"
-            err2 = f"{col}err2"
-            if err1 in df.columns and err2 in df.columns:
-                e1 = abs(row.get(err1, 0) or 0)
-                e2 = abs(row.get(err2, 0) or 0)
-                val = abs(row[col]) if row[col] != 0 else 1e-10
-                err_rel = max(e1, e2) / val
-                if err_rel > 0.5:
-                    warnings.append(f"{col} incertidumbre >{50}%")
-                    break  # una basta para marcar
+    Cuatro estados, en orden de gravedad (se reporta el más grave):
+    - "sospechoso": confirmación cuestionada (pl_controv_flag), densidad
+      físicamente imposible, o incertidumbre mayor que media dispersión.
+    - "valor calculado": la masa o el radio los completó el archivo con una
+      relación masa-radio; no son dos mediciones independientes.
+    - "sin error reportado": alguna variable no trae incertidumbre. Antes
+      contaba como limpio porque NaN > umbral da False.
+    - "ok": medido, con errores reportados y razonables.
+    """
+    sigma = robust_sigma(X)
+    suspect = [[] for _ in range(len(df))]
+    missing = [[] for _ in range(len(df))]
 
-        flags.append("; ".join(warnings) if warnings else "")
-    return pd.Series(flags, index=df.index, name="quality_flag")
+    def add(lists, mask, text):
+        for i in np.flatnonzero(np.asarray(mask)):
+            lists[i].append(text)
+
+    if "pl_controv_flag" in df.columns:
+        add(suspect, df["pl_controv_flag"] == 1, "confirmación cuestionada")
+    lo, hi = DENSITY_RANGE
+    add(suspect, (df["pl_dens"] > hi) | (df["pl_dens"] < lo), "densidad físicamente imposible")
+    for col in FEATURES:
+        if f"{col}err1" not in df.columns:
+            add(missing, np.ones(len(df), bool), col)
+            continue
+        e = _model_space_error(df, col)
+        add(missing, e.isna(), col)
+        add(suspect, e > UNCERTAINTY_FRACTION * sigma[col], f"incertidumbre alta en {col}")
+
+    prov = provenance(df)
+    calculated = (prov["mass_source"] == "calculada") | prov["radius_calculated"]
+
+    status, notes = [], []
+    for i in range(len(df)):
+        if suspect[i]:
+            status.append("sospechoso")
+            notes.append("; ".join(suspect[i]))
+        elif calculated.iloc[i]:
+            status.append("valor calculado")
+            what = "masa" if prov["mass_source"].iloc[i] == "calculada" else "radio"
+            notes.append(f"{what} calculada por el archivo (relación masa-radio)")
+        elif missing[i]:
+            status.append("sin error reportado")
+            notes.append("sin error en " + ", ".join(missing[i]))
+        else:
+            status.append("ok")
+            notes.append("")
+    return pd.DataFrame({"quality_status": status, "quality_flag": notes}, index=df.index)
 
 
 CALCULATED = "CALCULATED_VALUE"
