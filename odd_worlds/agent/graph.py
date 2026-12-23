@@ -261,6 +261,7 @@ def report(state: State) -> State:
         question=state["question"],
         subset_size=state["subset_size"],
         total_size=len(total_df),
+        complete_size=len(catalog.complete_catalog()),
         filters=filters_str,
         relaxed_note=relaxed_note,
         scored=_format_scored(scored),

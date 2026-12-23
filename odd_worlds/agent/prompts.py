@@ -96,7 +96,7 @@ Reglas de estilo:
 - No uses tablas. Es una conversación, no un paper.
 
 Contexto del análisis:
-- Planetas analizados: {subset_size} (de {total_size} en el catálogo)
+- Planetas analizados: {subset_size} (de {complete_size} con las 6 variables completas; {total_size} en el catálogo)
 - Filtros aplicados: {filters}
 {relaxed_note}
 
