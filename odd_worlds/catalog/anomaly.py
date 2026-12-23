@@ -31,9 +31,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
 
-from odd_worlds.paths import DATA
-
-CATALOG = DATA / "cache" / "pscomppars.csv"
+from odd_worlds.catalog.fetch import CATALOG
 
 # Las 6 variables del modelo, en el mismo orden que en rareza.md.
 FEATURES = ["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens", "pl_eqt", "pl_orbeccen"]
@@ -161,6 +159,37 @@ def flag_quality(df: pd.DataFrame) -> pd.Series:
 
         flags.append("; ".join(warnings) if warnings else "")
     return pd.Series(flags, index=df.index, name="quality_flag")
+
+
+CALCULATED = "CALCULATED_VALUE"
+
+
+def provenance(df: pd.DataFrame) -> pd.DataFrame:
+    """De dónde sale la masa y si el radio es medido.
+
+    mass_source:
+      - "medida": masa real (pl_bmassprov = Mass, o Msini corregida por inclinación)
+      - "msini": masa mínima (velocidad radial sin inclinación conocida)
+      - "calculada": el archivo la completó con la relación masa-radio
+    radius_calculated: el radio lo completó el archivo (típico en planetas
+    de velocidad radial, que no transitan).
+
+    Importa para el modelo: en un planeta con masa calculada, masa y radio no
+    son dos mediciones independientes sino una sola pasada por una fórmula,
+    así que su "rareza" en el plano masa-radio dice más de la fórmula que
+    del planeta.
+    """
+    mass_ref = df.get("pl_bmasse_ref", pd.Series(index=df.index, dtype="string"))
+    prov = df.get("pl_bmassprov", pd.Series(index=df.index, dtype="string"))
+    calc = (mass_ref == CALCULATED) | (prov == "M-R relationship")
+    source = pd.Series("medida", index=df.index)
+    source[prov == "Msini"] = "msini"
+    source[calc] = "calculada"
+    radius_ref = df.get("pl_rade_ref", pd.Series(index=df.index, dtype="string"))
+    return pd.DataFrame({
+        "mass_source": source,
+        "radius_calculated": (radius_ref == CALCULATED).to_numpy(),
+    }, index=df.index)
 
 
 def run(n_estimators: int = N_ESTIMATORS, top_n: int = 20):

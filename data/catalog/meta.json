@@ -1,0 +1,8 @@
+{
+  "source": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync",
+  "table": "pscomppars",
+  "query": "SELECT pl_name,hostname,discoverymethod,disc_year,pl_orbper,pl_rade,pl_bmasse,pl_dens,pl_eqt,pl_orbeccen,pl_orbpererr1,pl_orbpererr2,pl_radeerr1,pl_radeerr2,pl_bmasseerr1,pl_bmasseerr2,pl_denserr1,pl_denserr2,pl_eqterr1,pl_eqterr2,pl_orbeccenerr1,pl_orbeccenerr2,pl_bmassprov,pl_orbper_reflink,pl_rade_reflink,pl_bmasse_reflink,pl_dens_reflink,pl_eqt_reflink,pl_orbeccen_reflink,pl_tsm,pl_esm,pl_nobs_jwst_tran,pl_nobs_jwst_e,pl_nobs_jwst_di,pl_nobs_jwst_pc,pl_controv_flag,st_teff,st_rad,st_mass,sy_vmag,sy_kmag FROM pscomppars",
+  "downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "rows": 6488,
+  "note": "*_reflink reducidos a su refstr (columnas *_ref)"
+}

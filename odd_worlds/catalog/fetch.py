@@ -1,17 +1,26 @@
 """Baja el catálogo de exoplanetas del NASA Exoplanet Archive.
 
-    python -m odd_worlds.catalog.fetch
+    python -m odd_worlds.catalog.fetch            # baja solo si no hay snapshot
+    python -m odd_worlds.catalog.fetch --force    # baja de nuevo
 
-Deja un CSV en data/cache/pscomppars.csv con una fila por planeta.
-Se usa la tabla PSCompPars, que trae el mejor valor disponible de cada
-parámetro por planeta (compilado de todas las publicaciones).
+Usa la tabla PSCompPars: una fila por planeta, con el mejor valor
+disponible de cada parámetro. Ojo con "mejor valor": cuando no hay masa o
+radio medidos, el archivo los COMPLETA con una relación masa-radio
+(Chen & Kipping 2017) y lo marca en las columnas de referencia. Por eso se
+bajan también pl_bmassprov y las referencias de cada variable del modelo
+(ver docs/pscp_calc.html del archivo).
 
-Si el archivo ya existe, no vuelve a bajar nada. Para forzar una
-actualización, borralo a mano y corré de nuevo.
+El resultado es un snapshot versionado en el repo (data/catalog/) con su
+meta.json: el catálogo cambia todas las semanas y sin el snapshot ningún
+número del proyecto sería reproducible.
 """
 
 from __future__ import annotations
 
+import io
+import json
+import sys
+from datetime import datetime, timezone
 from functools import lru_cache
 
 import pandas as pd
@@ -19,59 +28,63 @@ import requests
 
 from odd_worlds.paths import DATA
 
-CACHE = DATA / "cache"
-CATALOG = CACHE / "pscomppars.csv"
+CATALOG_DIR = DATA / "catalog"
+CATALOG = CATALOG_DIR / "pscomppars.csv"
+META = CATALOG_DIR / "meta.json"
 
 TAP_URL = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 
-# Las columnas que necesitamos, agrupadas por para qué las usamos.
+MODEL_VARS = ["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens", "pl_eqt", "pl_orbeccen"]
+
 COLUMNS = [
     # ── identificación ──
-    "pl_name",
-    "hostname",
-    "discoverymethod",
-    "disc_year",
+    "pl_name", "hostname", "discoverymethod", "disc_year",
 
     # ── las 6 variables del modelo de anomalías ──
-    "pl_orbper",
-    "pl_rade",
-    "pl_bmasse",
-    "pl_dens",
-    "pl_eqt",
-    "pl_orbeccen",
+    *MODEL_VARS,
 
     # ── incertidumbres de esas 6 (para marcar mediciones dudosas) ──
-    "pl_orbpererr1", "pl_orbpererr2",
-    "pl_radeerr1", "pl_radeerr2",
-    "pl_bmasseerr1", "pl_bmasseerr2",
-    "pl_denserr1", "pl_denserr2",
-    "pl_eqterr1", "pl_eqterr2",
-    "pl_orbeccenerr1", "pl_orbeccenerr2",
+    *[f"{v}err{i}" for v in MODEL_VARS for i in (1, 2)],
+
+    # ── procedencia: medido o calculado por el archivo ──
+    "pl_bmassprov",                       # Mass / Msini / M-R relationship
+    *[f"{v}_reflink" for v in MODEL_VARS],
 
     # ── observabilidad (métricas estándar de Kempton+2018) ──
-    "pl_tsm",
-    "pl_esm",
+    "pl_tsm", "pl_esm",
+
+    # ── observaciones del JWST ya aprobadas ──
+    "pl_nobs_jwst_tran", "pl_nobs_jwst_e", "pl_nobs_jwst_di", "pl_nobs_jwst_pc",
 
     # ── controversia ──
     "pl_controv_flag",
 
-    # ── datos de la estrella (para contexto en el reporte) ──
-    "st_teff",
-    "st_rad",
-    "st_mass",
-    "sy_vmag",
-    "sy_kmag",
+    # ── estrella (contexto y filtros) ──
+    "st_teff", "st_rad", "st_mass", "sy_vmag", "sy_kmag",
 ]
 
 QUERY = f"SELECT {','.join(COLUMNS)} FROM pscomppars"
+
+
+def compact_references(df: pd.DataFrame) -> pd.DataFrame:
+    """Los *_reflink vienen como un <a> de HTML. Del link solo importa el
+    identificador (refstr): CALCULATED_VALUE marca un valor completado por
+    el archivo; cualquier otro es la publicación de donde salió el dato.
+    Se guarda solo eso, como <variable>_ref.
+    """
+    df = df.copy()
+    for col in [c for c in df.columns if c.endswith("_reflink")]:
+        ref = df[col].astype("string").str.extract(r"refstr=([A-Za-z0-9_]+)", expand=False)
+        df[col.removesuffix("_reflink") + "_ref"] = ref
+        df = df.drop(columns=col)
+    return df
 
 
 @lru_cache(maxsize=1)
 def load_catalog() -> pd.DataFrame:
     """El catálogo en memoria, leído una sola vez por proceso.
 
-    Antes cada nodo del grafo volvía a leer el CSV (hasta ~8 veces por
-    pregunta). Quien lo use no debe modificarlo: filtrar devuelve copias.
+    Quien lo use no debe modificarlo: filtrar devuelve copias.
     """
     if not CATALOG.exists():
         raise FileNotFoundError(f"falta {CATALOG}: corré python -m odd_worlds.catalog.fetch")
@@ -85,37 +98,40 @@ def complete_catalog() -> pd.DataFrame:
     return load_catalog().dropna(subset=FEATURES)
 
 
-def download():
-    CACHE.mkdir(parents=True, exist_ok=True)
-
-    if CATALOG.exists():
+def download(force: bool = False) -> pd.DataFrame:
+    CATALOG_DIR.mkdir(parents=True, exist_ok=True)
+    if CATALOG.exists() and not force:
         df = pd.read_csv(CATALOG)
-        print(f"cache encontrado: {len(df)} planetas en {CATALOG}")
+        print(f"snapshot existente: {len(df)} planetas en {CATALOG} (usá --force para bajar de nuevo)")
         return df
 
     print("bajando catálogo del NASA Exoplanet Archive…")
     resp = requests.get(
         TAP_URL,
         params={"query": QUERY, "format": "csv"},
-        timeout=120,
-        headers={"User-Agent": "odd-worlds/0.1"},
+        timeout=180,
+        headers={"User-Agent": "odd-worlds/0.2"},
     )
     resp.raise_for_status()
+    # El TAP devuelve los errores de la query como XML con status 200.
+    if resp.text.lstrip().startswith("<"):
+        raise RuntimeError(f"el archivo devolvió un error:\n{resp.text[:500]}")
 
-    CATALOG.write_text(resp.text, encoding="utf-8")
-    df = pd.read_csv(CATALOG)
+    df = compact_references(pd.read_csv(io.StringIO(resp.text)))
+    df.to_csv(CATALOG, index=False)
+    META.write_text(json.dumps({
+        "source": TAP_URL,
+        "table": "pscomppars",
+        "query": QUERY,
+        "downloaded_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "rows": len(df),
+        "note": "*_reflink reducidos a su refstr (columnas *_ref)",
+    }, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    print(f"descargado: {len(df)} planetas")
-    print(f"\ncobertura de las 6 variables del modelo:")
-    for col in ["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens", "pl_eqt", "pl_orbeccen"]:
-        n = df[col].notna().sum()
-        print(f"  {col:20s} {n:>5d} / {len(df)}  ({100*n/len(df):.0f}%)")
-
-    completas = df[["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens", "pl_eqt", "pl_orbeccen"]].dropna()
-    print(f"\nplanetas con las 6 variables completas: {len(completas)}")
-
+    print(f"descargado: {len(df)} planetas → {CATALOG}")
+    print(f"con las 6 variables completas: {len(df.dropna(subset=MODEL_VARS))}")
     return df
 
 
 if __name__ == "__main__":
-    download()
+    download(force="--force" in sys.argv)
