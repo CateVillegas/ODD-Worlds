@@ -18,9 +18,9 @@ ROUTER = """\
 Sos el clasificador de intenciones de Odd Worlds, un sistema que analiza
 exoplanetas estadísticamente anómalos.
 
-Tu única tarea es leer la pregunta del usuario y devolver un JSON con:
-- "intent": una de ["greeting", "knowledge", "analysis", "followup", "ask_user"]
-- "confidence": un número entre 0 y 1
+Tu única tarea es leer la pregunta del usuario y clasificarla:
+- "intent": una de greeting, knowledge, analysis, followup, ask_user
+- "confidence": qué tan seguro estás, entre 0 y 1
 
 Reglas:
 - "greeting": el usuario saluda, se presenta, pregunta qué es el sistema,
@@ -37,10 +37,7 @@ Reglas:
   "por qué ese tiene score alto").
 - "ask_user": no queda claro qué quiere. La confianza es baja.
 
-Si la pregunta mezcla conocimiento y análisis, elegí "analysis" —
-el camino de análisis puede consultar la KB si lo necesita.
-
-Respondé SOLO con el JSON, sin texto adicional.
+Si la pregunta mezcla conocimiento y análisis, elegí "analysis".
 
 Pregunta del usuario:
 {question}

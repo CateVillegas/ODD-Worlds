@@ -10,14 +10,14 @@ Todo el control de flujo es código testeable sin llamar a ningún modelo.
 
 from __future__ import annotations
 
-import json
 import os
 import sys
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 import numpy as np
 import pandas as pd
 from langgraph.graph import StateGraph, END
+from pydantic import BaseModel, Field
 
 from odd_worlds.catalog.anomaly import (
     FEATURES, LOG_COLS, Z_THRESHOLD,
@@ -109,38 +109,34 @@ def _format_scored(results: list[dict], top_n: int = 10) -> str:
 
 # ── nodos ────────────────────────────────────────────────────
 
-_VALID_INTENTS = {"greeting", "knowledge", "analysis", "followup", "ask_user"}
+Intent = Literal["greeting", "knowledge", "analysis", "followup", "ask_user"]
+
+
+class RouterOutput(BaseModel):
+    intent: Intent
+    confidence: float = Field(ge=0, le=1)
+
+
+# Por debajo de esto se repregunta. Es una heurística, no un número
+# calibrado: la "confianza" que reporta un LLM sobre sí mismo no es una
+# probabilidad. Sirve para que el modelo tenga una salida explícita cuando
+# duda, y para que esa salida la decida el código y no el prompt.
+ROUTER_MIN_CONFIDENCE = 0.5
 
 
 def route(state: State) -> State:
-    """Clasifica la intención del usuario con el LLM.
+    """Clasifica la intención del usuario con el LLM (salida estructurada).
 
-    Si el LLM falla o devuelve basura, defaultea a knowledge
-    (intentar responder) en vez de ask_user (rechazar).
+    Si el LLM falla o devuelve algo inválido se repregunta. Antes se
+    defaulteaba a knowledge buscando palabras en el texto: eso responde con
+    seguridad a una pregunta que nadie entendió.
     """
-    prompt = ROUTER.format(question=state["question"])
     try:
-        raw = _call_llm(prompt, max_tokens=60)
-        cleaned = raw.strip().removeprefix("```json").removesuffix("```").strip()
-        parsed = json.loads(cleaned)
-        intent = parsed.get("intent", "knowledge")
-        confidence = parsed.get("confidence", 0.5)
-    except json.JSONDecodeError:
-        raw_lower = raw.lower() if raw else ""
-        intent = "knowledge"
-        for candidate in ("analysis", "knowledge", "greeting", "followup"):
-            if candidate in raw_lower:
-                intent = candidate
-                break
-        confidence = 0.3
-        print(f"[route] JSON parse failed, extracted '{intent}' from: {raw}", flush=True)
-    except Exception as e:
-        print(f"[route] LLM error: {e}", flush=True)
-        intent = "knowledge"
-        confidence = 0.3
-
-    if intent not in _VALID_INTENTS:
-        intent = "knowledge"
+        out = llm.call_structured(ROUTER.format(question=state["question"]),
+                                  RouterOutput, max_tokens=200)
+        intent, confidence = out.intent, out.confidence
+    except llm.LLMError:
+        intent, confidence = "ask_user", 0.0
 
     return {"intent": intent, "confidence": confidence,
             "trace": _step(state, f"route → {intent} (conf={confidence:.2f})")}
@@ -368,6 +364,8 @@ def ask_user(state: State) -> State:
 def after_route(state: State) -> str:
     """Decide qué nodo sigue según la intención clasificada."""
     intent = state.get("intent", "ask_user")
+    if state.get("confidence", 0) < ROUTER_MIN_CONFIDENCE:
+        return "ask_user"
     if intent == "greeting":
         return "greeting"
     elif intent == "knowledge":
