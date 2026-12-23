@@ -55,10 +55,10 @@ Z_THRESHOLD = 3.0
 MAD_TO_SIGMA = 1.4826
 
 # Elegido con experiments/stability.py (10 semillas independientes; ver
-# reports/stability.md): es la cantidad más chica en la que el top 20 queda
-# cerca de la referencia en todas las semillas. Cuesta ~1-2 s sobre el
-# catálogo completo, poco al lado de las llamadas al LLM.
-N_ESTIMATORS = 1000
+# reports/stability.md). Criterio: la menor cantidad de árboles cuyo PEOR
+# caso entre las 10 semillas comparte al menos 18 del top 20 con una
+# referencia de 5.000 árboles.
+N_ESTIMATORS = 500
 
 
 def load_and_clean() -> pd.DataFrame:

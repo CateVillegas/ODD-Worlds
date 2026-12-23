@@ -57,7 +57,7 @@ def main():
         print(rows[-1])
 
     md = [f"# Estabilidad del top {K} según cantidad de árboles\n",
-          f"{len(df)} planetas con las 6 variables · {len(SEEDS)} semillas por fila · "
+          f"{len(df)} planetas con las variables del modelo completas · {len(SEEDS)} semillas por fila · "
           f"referencia: {REFERENCE_TREES} árboles.\n",
           "| árboles | vs referencia (media, rango) | entre semillas (media, rango) |",
           "|---|---|---|"]
