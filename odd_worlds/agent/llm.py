@@ -18,6 +18,35 @@ log = logging.getLogger(__name__)
 
 MODEL = "gemini-3.6-flash"
 
+
+def _config(max_tokens: int, **extra):
+    """Configuración común de todas las llamadas.
+
+    Razonamiento mínimo: es un modelo que "piensa" antes de responder y esos
+    tokens se descuentan de max_output_tokens. Medido con el modelo real: con
+    un tope de 400, el razonamiento usaba 383 y la respuesta salía cortada.
+    Ninguna de las tareas de este sistema lo necesita: clasificar, extraer
+    filtros y redactar con números que ya vienen calculados.
+    """
+    from google.genai import types
+
+    return types.GenerateContentConfig(
+        max_output_tokens=max_tokens,
+        thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
+        **extra,
+    )
+
+
+def _check_complete(resp) -> str:
+    """Una respuesta cortada por el tope de tokens es un error, no una
+    respuesta: mostrarla como si estuviera completa es peor que fallar."""
+    cands = getattr(resp, "candidates", None) or []
+    reason = getattr(getattr(cands[0], "finish_reason", None), "name", "") if cands else ""
+    if reason == "MAX_TOKENS":
+        raise LLMError("respuesta cortada por el tope de tokens")
+    return (resp.text or "").strip()
+
+
 T = TypeVar("T", bound=BaseModel)
 
 
@@ -36,43 +65,35 @@ def get_client():
     return genai.Client(api_key=key)
 
 
-def call_text(prompt: str, max_tokens: int = 800) -> str:
+def call_text(prompt: str, max_tokens: int = 1500) -> str:
     """Texto libre: para redactar (explain, report, followup)."""
-    from google.genai import types
-
     try:
         resp = get_client().models.generate_content(
-            model=MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(max_output_tokens=max_tokens),
+            model=MODEL, contents=prompt, config=_config(max_tokens),
         )
     except Exception as e:  # el SDK tira varios tipos; para el grafo son lo mismo
         raise LLMError(f"Gemini falló: {e}") from e
-    return (resp.text or "").strip()
+    return _check_complete(resp)
 
 
-def call_structured(prompt: str, schema: type[T], max_tokens: int = 400) -> T:
+def call_structured(prompt: str, schema: type[T], max_tokens: int = 1000) -> T:
     """Salida estructurada: Gemini recibe el schema y la respuesta se valida
     igual con pydantic. Las dos capas son a propósito: el schema reduce la
     probabilidad de basura, la validación garantiza que nunca entre al grafo.
     """
-    from google.genai import types
-
     try:
         resp = get_client().models.generate_content(
             model=MODEL,
             contents=prompt,
-            config=types.GenerateContentConfig(
-                max_output_tokens=max_tokens,
-                response_mime_type="application/json",
-                response_schema=schema,
-            ),
+            config=_config(max_tokens, response_mime_type="application/json",
+                           response_schema=schema),
         )
     except Exception as e:
         raise LLMError(f"Gemini falló: {e}") from e
 
+    text = _check_complete(resp)
     try:
-        return schema.model_validate_json(resp.text or "")
+        return schema.model_validate_json(text)
     except ValidationError as e:
-        log.warning("respuesta estructurada inválida: %s", (resp.text or "")[:200])
+        log.warning("respuesta estructurada inválida: %s", text[:200])
         raise LLMError("respuesta estructurada inválida") from e

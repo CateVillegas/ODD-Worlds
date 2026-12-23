@@ -62,8 +62,8 @@ TOP_N = 20
 
 # ── helpers ──────────────────────────────────────────────────
 
-def _call_llm(prompt: str, max_tokens: int = 400) -> str:
-    return llm.call_text(prompt, max_tokens)
+def _call_llm(prompt: str) -> str:
+    return llm.call_text(prompt)
 
 
 def _format_kb_hits(hits: pd.DataFrame) -> str:
@@ -177,7 +177,7 @@ def route(state: State) -> State:
     """
     try:
         out = llm.call_structured(ROUTER.format(question=state["question"]),
-                                  RouterOutput, max_tokens=200)
+                                  RouterOutput)
         intent, confidence = out.intent, out.confidence
     except llm.LLMError:
         intent, confidence = "ask_user", 0.0
