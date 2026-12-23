@@ -1,0 +1,51 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "25dbad0",
+  "n_measured": 1698,
+  "n_catalog": 5736,
+  "top": 20,
+  "reps": 10,
+  "rows": [
+    {
+      "comparación": "A con otra semilla (ruido)",
+      "media": 17.9,
+      "min": 17,
+      "max": 19
+    },
+    {
+      "comparación": "C: al azar, mismo tamaño",
+      "media": 17.4,
+      "min": 16,
+      "max": 19
+    },
+    {
+      "comparación": "B: solo medidos",
+      "media": 12.2,
+      "min": 11,
+      "max": 13
+    }
+  ],
+  "small_share": {
+    "A": 0.4,
+    "B": 0.5
+  },
+  "left": [
+    "GPX-1 b",
+    "HATS-70 b",
+    "KELT-9 b",
+    "TOI-1994 b",
+    "TOI-2109 b",
+    "TOI-5422 b",
+    "WASP-12 b"
+  ],
+  "entered": [
+    "COCONUTS-2 b",
+    "HD 143811 AB b",
+    "HR 8799 c",
+    "HR 8799 d",
+    "Kepler-37 b",
+    "Kepler-42 b",
+    "TOI-201 c"
+  ]
+}

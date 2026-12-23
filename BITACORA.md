@@ -227,6 +227,28 @@ El grafo corre Isolation Forest sobre el subconjunto filtrado de cada pregunta: 
 
 **Corrección de la v1:** justificaba el 50 con "la fracción de planetas con score > 0,5". Esa métrica baja al crecer n aunque el ranking sea igual de bueno (con más puntos aparecen extremos más extremos y el máximo normalizado se estira): no medía confiabilidad.
 
+### Fase 3: los valores calculados deforman el ranking (diciembre)
+
+**Lo que se vio primero.** La mitad del catálogo tiene un valor que nadie midió: a 2875 planetas el archivo les completó la masa con una relación masa-radio y a 1146 el radio. Solo 1698 tienen las dos cosas medidas. En el gráfico masa-radio de la interfaz, los de masa calculada caen sobre una curva perfecta: es la fórmula, no la naturaleza. Entre los rocosos, 11 del top 20 eran raros "por masa y radio" con la masa calculada; en todo el catálogo, el top estaba lleno de objetos de imagen directa y velocidad radial con radio calculado (~12 radios terrestres, el valor que la fórmula le pone a cualquier gigante).
+
+**La pregunta.** ¿Esos puntos calculados cambian qué planetas *medidos* parecen raros? Si cambian, el modelo aprende "lo normal" de una fórmula.
+
+**El experimento** (`experiments/measured_only.py`, `reports/measured_only.md`). Se puntúan siempre los mismos 1698 planetas medidos y se compara su top 20 contra el del modelo entrenado con todo el catálogo:
+
+| entrenado con | top 20 compartido (media de 10) |
+|---|---|
+| todo, otra semilla (ruido) | 17,9 |
+| subconjuntos al azar del mismo tamaño (control) | 17,4 |
+| solo planetas medidos | 12,2 |
+
+El control es la parte importante: entrenar con menos planetas, por sí solo, casi no cambia el top (17,4 contra 17,9 de ruido). Sacar los calculados lo cambia mucho más (12,2), y los rangos no se tocan. El efecto es de calidad, no de tamaño.
+
+**La predicción, escrita antes de correrlo** (está en el docstring, en un commit anterior al reporte): esperaba ~10/20 para "solo medidos" y ~15/20 para el control. La dirección acertó. El mecanismo, a medias: predije que entrarían planetas chicos (pasaron de 40% a 50% del top), pero el cambio más grande fue otro. Salen júpiteres ultracalientes (KELT-9 b, WASP-12 b, TOI-2109 b) y entran planetas de órbita ancha con todo medido (HR 8799 c y d, COCONUTS-2 b) y algunos chicos (Kepler-37 b, Kepler-42 b). Los 1146 de radio calculado eran casi todos de órbita larga: llenaban esa zona y hacían parecer comunes a los que de verdad están ahí.
+
+Por qué se escribe la predicción antes: después de ver un resultado, cualquier resultado tiene una explicación que suena bien. Escribirla antes es la única forma de saber si uno entendía el sistema o lo está racionalizando.
+
+**Decisión:** cada planeta se compara solo en lo que se midió. Ver la sección siguiente.
+
 ---
 
 ## El grafo
