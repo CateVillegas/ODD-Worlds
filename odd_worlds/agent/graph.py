@@ -343,6 +343,24 @@ FILTERS_FAILED_MSG = (
 )
 
 
+def insufficient(state: State) -> State:
+    """Respuesta de datos insuficientes. Plantilla, sin LLM: los números
+    salen del estado y no hay nada que redactar que justifique una llamada.
+    """
+    n, total = state.get("subset_size", 0), len(catalog.complete_catalog())
+    relaxed = state.get("relaxed", [])
+    lines = [
+        f"Con esos filtros quedan {n} planetas (de {total} con datos completos). "
+        f"Con menos de {MIN_SUBSET} el score de rareza no es confiable, así que no los puntué.",
+        f"Filtros finales: {describe(state.get('filters', []))}.",
+    ]
+    if relaxed:
+        lines.append("Intenté aflojar: " + "; ".join(relaxed) + ".")
+    lines.append("Probá con una condición menos o con rangos más amplios.")
+    return {"answer": "\n\n".join(lines),
+            "trace": _step(state, f"insufficient → {n} < {MIN_SUBSET}, no se puntúa")}
+
+
 def cant_filter(state: State) -> State:
     """El pedido era un análisis pero los filtros no se pudieron interpretar."""
     return {"answer": FILTERS_FAILED_MSG,
@@ -383,12 +401,16 @@ def after_parse(state: State) -> str:
 
 
 def after_query(state: State) -> str:
-    """El ciclo: si hay pocos planetas y quedan intentos, relaja."""
+    """El ciclo: si hay pocos planetas y quedan intentos, relaja.
+    Si se acabaron, no se puntúa: se avisa que no alcanzan los datos.
+    """
     size = state.get("subset_size", 0)
     attempts = state.get("attempts", 0)
-    if size < MIN_SUBSET and attempts < MAX_RELAX_ATTEMPTS:
+    if size >= MIN_SUBSET:
+        return "score"
+    if attempts < MAX_RELAX_ATTEMPTS:
         return "relax"
-    return "score"
+    return "insufficient"
 
 
 # ── construcción del grafo ───────────────────────────────────
@@ -409,6 +431,7 @@ def build_graph(checkpointer=None):
     g.add_node("followup", followup)
     g.add_node("ask_user", ask_user)
     g.add_node("cant_filter", cant_filter)
+    g.add_node("insufficient", insufficient)
 
     g.set_entry_point("route")
 
@@ -432,6 +455,7 @@ def build_graph(checkpointer=None):
     g.add_edge("followup", END)
     g.add_edge("ask_user", END)
     g.add_edge("cant_filter", END)
+    g.add_edge("insufficient", END)
 
     return g.compile(checkpointer=checkpointer)
 
