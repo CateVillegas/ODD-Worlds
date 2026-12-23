@@ -1,0 +1,437 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "0176949",
+  "k": 5,
+  "kb": {
+    "chunks": 130,
+    "by_kind": {
+      "concepto": 71,
+      "columna": 59
+    },
+    "max_seq_length": 128,
+    "truncated_chunks": 35
+  },
+  "summary": {
+    "total": {
+      "n": 26,
+      "hit@5": 0.46,
+      "recall@5": 0.36,
+      "mrr@5": 0.34
+    },
+    "columna por concepto": {
+      "n": 4,
+      "hit@5": 0.5,
+      "recall@5": 0.42,
+      "mrr@5": 0.19
+    },
+    "columna usada por el sistema": {
+      "n": 3,
+      "hit@5": 0.0,
+      "recall@5": 0.0,
+      "mrr@5": 0.0
+    },
+    "documento propio": {
+      "n": 3,
+      "hit@5": 1.0,
+      "recall@5": 0.83,
+      "mrr@5": 0.83
+    },
+    "nombre propio en español": {
+      "n": 1,
+      "hit@5": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 1.0
+    },
+    "paráfrasis coloquial": {
+      "n": 1,
+      "hit@5": 1.0,
+      "recall@5": 0.25,
+      "mrr@5": 0.33
+    },
+    "semántica": {
+      "n": 6,
+      "hit@5": 0.33,
+      "recall@5": 0.22,
+      "mrr@5": 0.2
+    },
+    "semántica multilingüe": {
+      "n": 6,
+      "hit@5": 0.17,
+      "recall@5": 0.11,
+      "mrr@5": 0.17
+    },
+    "término exacto": {
+      "n": 2,
+      "hit@5": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 1.0
+    }
+  },
+  "rows": [
+    {
+      "query": "qué es un júpiter caliente",
+      "kind": "semántica multilingüe",
+      "hit": true,
+      "recall": 0.6666666666666666,
+      "rr": 1.0,
+      "top": [
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Fuentes",
+        "nasa_gas_giant — Migrating Giants?",
+        "nasa_gas_giant — 5 Key Gas Giant Facts",
+        "nasa_strange_new_worlds — KOI-55 b — Hotter than the Sun"
+      ]
+    },
+    {
+      "query": "planetas que se achicharran pegados a su estrella",
+      "kind": "paráfrasis coloquial",
+      "hit": true,
+      "recall": 0.25,
+      "rr": 0.3333333333333333,
+      "top": [
+        "nasa_gas_giant — Llamaradas de Furia",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó"
+      ]
+    },
+    {
+      "query": "pl_orbeccen",
+      "kind": "término exacto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_orbeccen",
+        "definicion_de_rareza — Qué variables se miran",
+        "nasa_archive_columns — pl_refname",
+        "nasa_archive_columns — pl_orbtper",
+        "nasa_archive_columns — pl_cmasse"
+      ]
+    },
+    {
+      "query": "qué significa pl_tsm",
+      "kind": "término exacto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_archive_columns — pl_tsm",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "nasa_archive_columns — pl_cmasse",
+        "nasa_archive_columns — pl_tsystemref",
+        "nasa_archive_columns — pl_tranmid_systemref"
+      ]
+    },
+    {
+      "query": "qué es la temperatura de equilibrio de un planeta",
+      "kind": "columna por concepto",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Raro tampoco significa importante"
+      ]
+    },
+    {
+      "query": "qué quiere decir la excentricidad de una órbita",
+      "kind": "columna por concepto",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Cómo se calcula"
+      ]
+    },
+    {
+      "query": "masa mínima msini",
+      "kind": "columna por concepto",
+      "hit": true,
+      "recall": 0.6666666666666666,
+      "rr": 0.25,
+      "top": [
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "nasa_archive_columns — pl_msinie",
+        "nasa_archive_columns — pl_bmassprov"
+      ]
+    },
+    {
+      "query": "densidad del planeta en el catálogo",
+      "kind": "columna por concepto",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 0.5,
+      "top": [
+        "nasa_archive_columns — pl_ratror",
+        "nasa_archive_columns — pl_dens",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_archive_columns — pl_orbtper"
+      ]
+    },
+    {
+      "query": "qué significa que un planeta sea controvertido",
+      "kind": "columna usada por el sistema",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Qué variables se miran"
+      ]
+    },
+    {
+      "query": "temperatura efectiva de la estrella",
+      "kind": "columna usada por el sistema",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Llamaradas de Furia",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó"
+      ]
+    },
+    {
+      "query": "método de descubrimiento de un planeta",
+      "kind": "columna usada por el sistema",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Raro tampoco significa importante"
+      ]
+    },
+    {
+      "query": "qué es una súper Tierra",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 0.3333333333333333,
+      "rr": 0.2,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — La idea",
+        "nasa_gas_giant — Llamaradas de Furia",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "nasa_super_earth — Super-Earth Basics"
+      ]
+    },
+    {
+      "query": "qué son los mini Neptunos",
+      "kind": "semántica",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "nasa_super_earth — Super-Earths and mini-Neptunes",
+        "definicion_de_rareza — La idea",
+        "nasa_planet_types — Types of exoplanets",
+        "nasa_super_earth — Super-Earth Basics",
+        "nasa_exoplanets_overview — Exoplanet Types"
+      ]
+    },
+    {
+      "query": "cómo se descubren los exoplanetas",
+      "kind": "semántica",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "definicion_de_rareza — Cómo se calcula",
+        "nasa_what_is_an_exoplanet — Introducción"
+      ]
+    },
+    {
+      "query": "diferencia entre planeta confirmado y candidato",
+      "kind": "semántica",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Qué variables se miran",
+        "nasa_gas_giant — Lluvia de Terror"
+      ]
+    },
+    {
+      "query": "cómo se les pone nombre a los exoplanetas",
+      "kind": "semántica",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "definicion_de_rareza — Cómo se calcula"
+      ]
+    },
+    {
+      "query": "la Tierra es un planeta raro o solo es difícil encontrar otros parecidos",
+      "kind": "semántica",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "definicion_de_rareza — Qué considera raro este sistema"
+      ]
+    },
+    {
+      "query": "qué es el hueco de Fulton en los radios",
+      "kind": "nombre propio en español",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Fuentes",
+        "nasa_planet_types — Exoplanet discovery – and mystery",
+        "nasa_archive_columns — pl_tsm"
+      ]
+    },
+    {
+      "query": "raro en el catálogo es lo mismo que raro en el universo",
+      "kind": "documento propio",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Cómo se calcula"
+      ]
+    },
+    {
+      "query": "cómo calcula el sistema si un planeta es raro",
+      "kind": "documento propio",
+      "hit": true,
+      "recall": 0.5,
+      "rr": 0.5,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Cómo se calcula",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "definicion_de_rareza — Qué variables se miran"
+      ]
+    },
+    {
+      "query": "qué variables mira el sistema",
+      "kind": "documento propio",
+      "hit": true,
+      "recall": 1.0,
+      "rr": 1.0,
+      "top": [
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Qué considera raro este sistema",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre"
+      ]
+    },
+    {
+      "query": "planeta que orbita alrededor de dos estrellas",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "nasa_gas_giant — Lluvia de Terror"
+      ]
+    },
+    {
+      "query": "planeta liviano como un malvavisco",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Raro tampoco significa importante",
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre"
+      ]
+    },
+    {
+      "query": "planeta donde llueve vidrio",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — La idea",
+        "definicion_de_rareza — Raro tampoco significa importante"
+      ]
+    },
+    {
+      "query": "planeta que se está comiendo su estrella",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "nasa_gas_giant — Llamaradas de Furia",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "nasa_gas_giant — Lluvia de Terror",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — Raro tampoco significa importante"
+      ]
+    },
+    {
+      "query": "los gigantes gaseosos cambian de órbita con el tiempo",
+      "kind": "semántica multilingüe",
+      "hit": false,
+      "recall": 0.0,
+      "rr": 0.0,
+      "top": [
+        "definicion_de_rareza — Tipos de rareza que ya tienen nombre",
+        "definicion_de_rareza — Qué variables se miran",
+        "definicion_de_rareza — La advertencia más importante: raro en el catálogo no es raro en el universo",
+        "definicion_de_rareza — Una zona rara que la ciencia ya identificó",
+        "definicion_de_rareza — Raro tampoco significa importante"
+      ]
+    }
+  ]
+}
