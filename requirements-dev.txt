@@ -1,0 +1,3 @@
+-r requirements.txt
+# Solo para desarrollo: corre la suite de tests (sin Gemini ni internet).
+pytest==8.4.2

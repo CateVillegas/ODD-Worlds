@@ -1,0 +1,148 @@
+{
+  "commit": "082c08331a0ded0b12056944fb60f43ebf5160c2",
+  "catalog_downloaded_utc": "2026-09-17T04:53:09+00:00",
+  "catalog_rows": 6366,
+  "complete_rows": 5118,
+  "top20": [
+    {
+      "rank": 1,
+      "pl_name": "HD 62364 c",
+      "score": 1.0,
+      "anomaly_type": "pl_orbper, pl_bmasse",
+      "quality_flag": "controvertido"
+    },
+    {
+      "rank": 2,
+      "pl_name": "HD 26161 b",
+      "score": 0.9979,
+      "anomaly_type": "pl_bmasse, pl_orbper",
+      "quality_flag": "pl_orbper incertidumbre >50%"
+    },
+    {
+      "rank": 3,
+      "pl_name": "VHS J125601.92-125723.9 b",
+      "score": 0.953,
+      "anomaly_type": "pl_orbper, pl_bmasse",
+      "quality_flag": "pl_orbper incertidumbre >50%"
+    },
+    {
+      "rank": 4,
+      "pl_name": "TOI-4504 b",
+      "score": 0.9525,
+      "anomaly_type": "pl_dens, pl_bmasse",
+      "quality_flag": "densidad fuera de rango (44.00)"
+    },
+    {
+      "rank": 5,
+      "pl_name": "PZ Tel b",
+      "score": 0.9318,
+      "anomaly_type": "pl_orbper, pl_bmasse",
+      "quality_flag": "pl_orbper incertidumbre >50%"
+    },
+    {
+      "rank": 6,
+      "pl_name": "HD 457 b",
+      "score": 0.9225,
+      "anomaly_type": "pl_orbper, pl_bmasse",
+      "quality_flag": "pl_orbper incertidumbre >50%"
+    },
+    {
+      "rank": 7,
+      "pl_name": "HIP 21152 b",
+      "score": 0.9102,
+      "anomaly_type": "pl_orbper, pl_bmasse",
+      "quality_flag": "pl_orbeccen incertidumbre >50%"
+    },
+    {
+      "rank": 8,
+      "pl_name": "HIP 39017 b",
+      "score": 0.9033,
+      "anomaly_type": "pl_orbper, pl_bmasse",
+      "quality_flag": "pl_orbper incertidumbre >50%"
+    },
+    {
+      "rank": 9,
+      "pl_name": "KOI-2513.01",
+      "score": 0.8878,
+      "anomaly_type": "pl_dens, pl_bmasse",
+      "quality_flag": "densidad fuera de rango (2000.00); pl_rade incertidumbre >50%"
+    },
+    {
+      "rank": 10,
+      "pl_name": "HD 128717 b",
+      "score": 0.8872,
+      "anomaly_type": "pl_bmasse, pl_orbper",
+      "quality_flag": ""
+    },
+    {
+      "rank": 11,
+      "pl_name": "Kepler-80 f",
+      "score": 0.8863,
+      "anomaly_type": "pl_bmasse, pl_dens",
+      "quality_flag": "densidad fuera de rango (703.00); pl_dens incertidumbre >50%"
+    },
+    {
+      "rank": 12,
+      "pl_name": "Kepler-391 b",
+      "score": 0.8839,
+      "anomaly_type": "pl_dens, pl_bmasse",
+      "quality_flag": "densidad fuera de rango (380.00)"
+    },
+    {
+      "rank": 13,
+      "pl_name": "HD 110537 b",
+      "score": 0.8818,
+      "anomaly_type": "pl_orbper, pl_bmasse",
+      "quality_flag": ""
+    },
+    {
+      "rank": 14,
+      "pl_name": "KIC 3526061 b",
+      "score": 0.8757,
+      "anomaly_type": "pl_bmasse, pl_orbper",
+      "quality_flag": ""
+    },
+    {
+      "rank": 15,
+      "pl_name": "TOI-1994 b",
+      "score": 0.8714,
+      "anomaly_type": "pl_bmasse, pl_dens",
+      "quality_flag": ""
+    },
+    {
+      "rank": 16,
+      "pl_name": "HD 111232 c",
+      "score": 0.8691,
+      "anomaly_type": "pl_orbper, pl_bmasse",
+      "quality_flag": ""
+    },
+    {
+      "rank": 17,
+      "pl_name": "HD 219828 c",
+      "score": 0.8689,
+      "anomaly_type": "pl_bmasse, pl_orbper",
+      "quality_flag": ""
+    },
+    {
+      "rank": 18,
+      "pl_name": "HD 153557 d",
+      "score": 0.8668,
+      "anomaly_type": "pl_orbper, pl_bmasse",
+      "quality_flag": ""
+    },
+    {
+      "rank": 19,
+      "pl_name": "TOI-201 c",
+      "score": 0.8654,
+      "anomaly_type": "pl_bmasse, pl_orbper",
+      "quality_flag": ""
+    },
+    {
+      "rank": 20,
+      "pl_name": "TOI-6716 b",
+      "score": 0.8638,
+      "anomaly_type": "pl_orbeccen, pl_dens",
+      "quality_flag": ""
+    }
+  ]
+}
