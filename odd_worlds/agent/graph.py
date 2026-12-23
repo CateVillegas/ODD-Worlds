@@ -201,12 +201,18 @@ def explain(state: State) -> State:
         question=state["question"],
         kb_hits=state.get("kb_hits", "(sin fragmentos)"),
     )
-    answer = _call_llm(prompt)
+    try:
+        answer, step = _call_llm(prompt), "explain → respuesta generada"
+    except llm.LLMError:
+        answer = ("No pude redactar la explicación ahora (falló el modelo de lenguaje). "
+                  "Probá de nuevo en un momento; mientras tanto, estas son las fuentes "
+                  "donde está la respuesta.")
+        step = "explain → falló el LLM"
     sources = state.get("kb_sources", [])
     if sources:
         answer += "\n\nFuentes:\n" + "\n".join(f"- {s}" for s in sources)
 
-    return {"answer": answer, "trace": _step(state, "explain → respuesta generada")}
+    return {"answer": answer, "trace": _step(state, step)}
 
 
 def parse_filters(state: State) -> State:
@@ -325,9 +331,21 @@ def report(state: State) -> State:
         scored=_format_scored(scored),
         recommendations=_format_recommendations(state.get("recommendations", [])),
     )
-    answer = _call_llm(prompt)
+    try:
+        answer, step = _call_llm(prompt), "report → respuesta generada"
+    except llm.LLMError:
+        # Los números ya están calculados: si falla la redacción, se muestran
+        # tal cual en vez de dejar al usuario sin resultado.
+        answer = (
+            f"No pude redactar el informe (falló el modelo de lenguaje), pero el análisis "
+            f"está hecho. Analicé {state['subset_size']} planetas con filtros: {filters_str}.\n\n"
+            f"Los más raros:\n{_format_scored(scored, top_n=5)}\n\n"
+            f"Recomendados para observar:\n"
+            f"{_format_recommendations(state.get('recommendations', []))}"
+        )
+        step = "report → plantilla (falló el LLM)"
 
-    return {"answer": answer, "trace": _step(state, "report → respuesta generada")}
+    return {"answer": answer, "trace": _step(state, step)}
 
 
 def followup(state: State) -> State:
@@ -342,7 +360,11 @@ def followup(state: State) -> State:
 
     context = _format_scored(scored)
     prompt = FOLLOWUP.format(results=context, question=state["question"])
-    answer = _call_llm(prompt)
+    try:
+        answer = _call_llm(prompt)
+    except llm.LLMError:
+        answer = ("No pude redactar la respuesta ahora (falló el modelo de lenguaje). "
+                  "Estos son los resultados del análisis anterior:\n\n" + context)
 
     return {"answer": answer, "trace": _step(state, "followup → respuesta sobre datos previos")}
 
