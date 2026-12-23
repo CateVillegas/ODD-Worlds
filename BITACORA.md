@@ -1,4 +1,4 @@
-# ORBIT — Bitácora técnica
+# Odd Worlds — Bitácora técnica
 
 Registro de decisiones, pasos y explicaciones del proyecto.
 Técnico pero explicado simple: para estudiar antes de la entrevista y como base para un paper.
@@ -30,6 +30,31 @@ Técnico pero explicado simple: para estudiar antes de la entrevista y como base
 4. **Se distingue anomalía real de mala medición.** Cuatro estados de calidad: sospechoso, valor calculado, sin error reportado, ok. Se marca, no se descarta en silencio.
 
 ---
+
+## Repensar el producto (diciembre)
+
+Después de la auditoría técnica quedó una pregunta más incómoda: **¿esto le sirve a alguien, o es un chatbot más?**
+
+**¿El problema existe?** Sí. El tiempo del JWST es muy competido: en el ciclo 5 se presentaron 2855 propuestas y se aprobaron 254 ([STScI, resultados del ciclo 5](https://www.stsci.edu/contents/newsletters/2026-volume-43-issue-01/jwst-cycle-5-proposal-selection)), y "atmósferas de exoplanetas" fue la categoría con más horas recomendadas. Elegir objetivos es parte de cada propuesta.
+
+**¿Ya lo resuelve otro?** En parte. Hay marcos publicados para priorizar objetivos ([Fortenbach & Dressing 2020](https://arxiv.org/abs/2002.01495); Hord et al. para candidatos de TESS): agrupan planetas por radio y temperatura y, dentro de cada grupo, los ordenan por TSM. Responden **"¿cuál es el mejor objetivo de un tipo conocido?"**. Lo que no responden es **"¿cuál es raro, y por lo tanto tiene una pregunta científica propia, y todavía nadie lo pidió?"**. Una propuesta se gana con el caso científico, y una anomalía *es* un caso científico ("¿por qué este planeta es tan denso?"). Ese es el hueco.
+
+**Lo que era distintivo y la interfaz escondía.** Lo propio de este proyecto no es la conversación: es el cálculo. Rareza con explicación por variable, calidad del dato, observabilidad y estado en el JWST, todo junto. El chat convertía eso en un párrafo, y un párrafo no se ordena, no se compara y no se lleva a una propuesta.
+
+**El cambio.** De chatbot a **mesa de trabajo para elegir objetivos**:
+1. Se pide en lenguaje natural (el lenguaje es la forma de pedir, porque armar filtros a mano es lo que hoy obliga a abrir un notebook).
+2. Se ve lo que el sistema entendió: los filtros, cuántos planetas analizó, qué aflojó.
+3. Una lectura corta arriba: el patrón y las advertencias.
+4. La tabla: los 20 más raros, con en qué son raros (y hacia qué lado), la calidad del dato, TSM y JWST. Los recomendados, marcados.
+5. La ficha de cada planeta: la atribución por variable y **dónde cae frente a la población**, que es lo que responde "¿raro respecto de qué?".
+6. Los datos dudosos, aparte y visibles.
+7. Exportar la lista.
+
+El análisis de interfaz, las tres direcciones visuales y la elección están en [`docs/diseno/README.md`](docs/diseno/README.md).
+
+**Nombre: Odd Worlds, no ORBIT.** "ORBIT" no dice nada y lo usan decenas de productos. "Odd Worlds" (mundos raros) dice qué hace, era el nombre del repo y los prompts ya lo usaban.
+
+**Lo que esto no prueba.** Que el hueco exista para usuarios reales es una hipótesis: no hablé con nadie que escriba propuestas. El paso siguiente de producto es mostrarle la herramienta a 3 a 5 investigadores y mirar qué hacen con la tabla. Y hay una alerta que salió de los propios datos: entre los rocosos, más de la mitad del top es raro por la relación masa-radio, y casi todos esos tienen la masa calculada por una fórmula. Si la rareza de la mayoría es un artefacto, el valor del producto depende de poder separar lo medido de lo calculado. Eso es lo que mide el experimento de la fase 3.
 
 ## Decisiones de arquitectura
 
