@@ -36,18 +36,26 @@ MIN_SUBSET = 50
 # ── estado del grafo ─────────────────────────────────────────
 
 class State(TypedDict, total=False):
+    """Todo lo que entra acá se persiste en el checkpointer (msgpack), así
+    que solo valores serializables: nada de DataFrames. El subconjunto se
+    recalcula desde los filtros cuando hace falta (es determinista y barato)
+    y de los resultados se guarda solo el top que se muestra.
+    """
     question: str
     intent: str
     confidence: float
     filters: dict
-    subset: pd.DataFrame
     subset_size: int
     attempts: int
     relaxed: list[str]
-    scored: pd.DataFrame
+    results: list[dict]
     kb_hits: str
     answer: str
     trace: list[str]
+
+
+# Cuántos resultados se guardan en el estado (para el informe y los followups).
+TOP_N = 20
 
 
 # ── helpers ──────────────────────────────────────────────────
@@ -64,10 +72,46 @@ def _format_kb_hits(hits: pd.DataFrame) -> str:
     return "\n\n---\n\n".join(parts)
 
 
-def _format_scored(df: pd.DataFrame, top_n: int = 10) -> str:
+def _step(state: State, msg: str) -> list[str]:
+    """Traza nueva con un paso más. No se muta la lista del estado: los
+    nodos de LangGraph deben devolver updates, no modificar su entrada.
+    """
+    return state.get("trace", []) + [msg]
+
+
+def _apply_filters(df: pd.DataFrame, filters: dict) -> pd.DataFrame:
+    for col, condition in filters.items():
+        if col not in df.columns:
+            continue
+        for op, val in condition.items():
+            if op == "gt":
+                df = df[df[col] > val]
+            elif op == "lt":
+                df = df[df[col] < val]
+            elif op == "gte":
+                df = df[df[col] >= val]
+            elif op == "lte":
+                df = df[df[col] <= val]
+            elif op == "eq":
+                df = df[df[col] == val]
+            elif op == "between" and isinstance(val, list) and len(val) == 2:
+                df = df[(df[col] >= val[0]) & (df[col] <= val[1])]
+    return df
+
+
+def _to_records(df: pd.DataFrame) -> list[dict]:
+    """Top N como lista de dicts con tipos nativos (serializable)."""
+    cols = ["pl_name", "anomaly_score", "anomaly_type", "quality_flag", *FEATURES,
+            "pl_tsm", "pl_esm"]
+    cols = [c for c in cols if c in df.columns]
+    out = df.head(TOP_N)[cols].astype(object).where(df.head(TOP_N)[cols].notna(), None)
+    return out.to_dict(orient="records")
+
+
+def _format_scored(results: list[dict], top_n: int = 10) -> str:
     """Formatea los resultados del scoring para el prompt de reporte."""
     lines = []
-    for i, (_, row) in enumerate(df.head(top_n).iterrows(), 1):
+    for i, row in enumerate(results[:top_n], 1):
         flag = f" ⚠ {row['quality_flag']}" if row.get("quality_flag", "") else ""
         lines.append(
             f"{i}. {row['pl_name']} — score={row['anomaly_score']:.3f}, "
@@ -90,8 +134,6 @@ def route(state: State) -> State:
     Si el LLM falla o devuelve basura, defaultea a knowledge
     (intentar responder) en vez de ask_user (rechazar).
     """
-    trace = state.get("trace", [])
-
     prompt = ROUTER.format(question=state["question"])
     try:
         raw = _call_llm(prompt, max_tokens=60)
@@ -116,8 +158,8 @@ def route(state: State) -> State:
     if intent not in _VALID_INTENTS:
         intent = "knowledge"
 
-    trace.append(f"route → {intent} (conf={confidence:.2f})")
-    return {**state, "intent": intent, "confidence": confidence, "trace": trace}
+    return {"intent": intent, "confidence": confidence,
+            "trace": _step(state, f"route → {intent} (conf={confidence:.2f})")}
 
 
 def node_kb_search(state: State) -> State:
@@ -125,10 +167,7 @@ def node_kb_search(state: State) -> State:
     hits = kb_search(state["question"], k=5)
     kb_text = _format_kb_hits(hits)
 
-    trace = state.get("trace", [])
-    trace.append(f"kb_search → {len(hits)} fragmentos")
-
-    return {**state, "kb_hits": kb_text, "trace": trace}
+    return {"kb_hits": kb_text, "trace": _step(state, f"kb_search → {len(hits)} fragmentos")}
 
 
 def explain(state: State) -> State:
@@ -139,10 +178,7 @@ def explain(state: State) -> State:
     )
     answer = _call_llm(prompt)
 
-    trace = state.get("trace", [])
-    trace.append("explain → respuesta generada")
-
-    return {**state, "answer": answer, "trace": trace}
+    return {"answer": answer, "trace": _step(state, "explain → respuesta generada")}
 
 
 def parse_filters(state: State) -> State:
@@ -180,15 +216,12 @@ Pregunta: {state["question"]}
     except json.JSONDecodeError:
         filters = {}
 
-    trace = state.get("trace", [])
-    trace.append(f"parse_filters → {filters if filters else 'sin filtros'}")
-
     return {
-        **state,
         "filters": filters,
         "attempts": 0,
         "relaxed": [],
-        "trace": trace,
+        "results": [],
+        "trace": _step(state, f"parse_filters → {filters if filters else 'sin filtros'}"),
     }
 
 
@@ -197,28 +230,9 @@ def query(state: State) -> State:
     df = catalog.complete_catalog()
     total = len(df)
 
-    filters = state.get("filters", {})
-    for col, condition in filters.items():
-        if col not in df.columns:
-            continue
-        for op, val in condition.items():
-            if op == "gt":
-                df = df[df[col] > val]
-            elif op == "lt":
-                df = df[df[col] < val]
-            elif op == "gte":
-                df = df[df[col] >= val]
-            elif op == "lte":
-                df = df[df[col] <= val]
-            elif op == "eq":
-                df = df[df[col] == val]
-            elif op == "between" and isinstance(val, list) and len(val) == 2:
-                df = df[(df[col] >= val[0]) & (df[col] <= val[1])]
-
-    trace = state.get("trace", [])
-    trace.append(f"query → {len(df)} planetas (de {total} completos)")
-
-    return {**state, "subset": df, "subset_size": len(df), "trace": trace}
+    df = _apply_filters(df, state.get("filters", {}))
+    return {"subset_size": len(df),
+            "trace": _step(state, f"query → {len(df)} planetas (de {total} completos)")}
 
 
 def relax(state: State) -> State:
@@ -227,7 +241,8 @@ def relax(state: State) -> State:
     Estrategia: el filtro que más reduce el dataset se afloja un 30%.
     Si es un "gt", se baja; si es un "lt", se sube.
     """
-    filters = state.get("filters", {}).copy()
+    import copy
+    filters = copy.deepcopy(state.get("filters", {}))
     attempts = state.get("attempts", 0) + 1
     relaxed = list(state.get("relaxed", []))
 
@@ -268,21 +283,17 @@ def relax(state: State) -> State:
         filters[most_restrictive] = cond
         relaxed.append(f"{most_restrictive}: aflojado 30%")
 
-    trace = state.get("trace", [])
-    trace.append(f"relax → intento {attempts}, aflojé {most_restrictive}")
-
     return {
-        **state,
         "filters": filters,
         "attempts": attempts,
         "relaxed": relaxed,
-        "trace": trace,
+        "trace": _step(state, f"relax → intento {attempts}, aflojé {most_restrictive}"),
     }
 
 
 def score(state: State) -> State:
     """Corre Isolation Forest y atribución sobre el subconjunto."""
-    df = state["subset"].copy()
+    df = _apply_filters(catalog.complete_catalog(), state.get("filters", {})).copy()
 
     X = prepare_features(df)
     df["anomaly_score"] = score_anomalies(X)
@@ -295,12 +306,10 @@ def score(state: State) -> State:
 
     scored = df.sort_values("anomaly_score", ascending=False)
 
-    trace = state.get("trace", [])
     n_flagged = (scored.head(10)["quality_flag"] != "").sum()
     n_combo = (scored.head(10)["anomaly_type"] == "combinación").sum()
-    trace.append(f"score → top 10: {n_flagged} flagged, {n_combo} combinación")
-
-    return {**state, "scored": scored, "trace": trace}
+    return {"results": _to_records(scored),
+            "trace": _step(state, f"score → top 10: {n_flagged} flagged, {n_combo} combinación")}
 
 
 def observability(state: State) -> State:
@@ -309,18 +318,14 @@ def observability(state: State) -> State:
     TSM y ESM ya están en el catálogo (no las calculamos nosotros).
     Por ahora las incluimos en el scored si están disponibles.
     """
-    scored = state["scored"].copy()
-
-    trace = state.get("trace", [])
-    n_with_tsm = scored.head(10)["pl_tsm"].notna().sum() if "pl_tsm" in scored.columns else 0
-    trace.append(f"observability → {n_with_tsm}/10 del top con TSM")
-
-    return {**state, "scored": scored, "trace": trace}
+    top = state.get("results", [])[:10]
+    n_with_tsm = sum(r.get("pl_tsm") is not None for r in top)
+    return {"trace": _step(state, f"observability → {n_with_tsm}/10 del top con TSM")}
 
 
 def report(state: State) -> State:
     """Redacta el informe de análisis con el LLM."""
-    scored = state["scored"]
+    scored = state["results"]
     total_df = catalog.load_catalog()
     relaxed = state.get("relaxed", [])
     relaxed_note = ""
@@ -341,21 +346,17 @@ def report(state: State) -> State:
     )
     answer = _call_llm(prompt)
 
-    trace = state.get("trace", [])
-    trace.append("report → respuesta generada")
-
-    return {**state, "answer": answer, "trace": trace}
+    return {"answer": answer, "trace": _step(state, "report → respuesta generada")}
 
 
 def followup(state: State) -> State:
     """Responde sobre resultados que ya están en el estado."""
-    scored = state.get("scored")
-    if scored is None or (hasattr(scored, "empty") and scored.empty):
+    scored = state.get("results")
+    if not scored:
         return {
-            **state,
             "answer": "Todavía no hice ningún análisis en esta conversación. "
                       "¿Querés que busque algo?",
-            "trace": state.get("trace", []) + ["followup → sin datos previos"],
+            "trace": _step(state, "followup → sin datos previos"),
         }
 
     context = _format_scored(scored)
@@ -371,16 +372,12 @@ Pregunta del usuario:
 """
     answer = _call_llm(prompt)
 
-    trace = state.get("trace", [])
-    trace.append("followup → respuesta sobre datos previos")
-
-    return {**state, "answer": answer, "trace": trace}
+    return {"answer": answer, "trace": _step(state, "followup → respuesta sobre datos previos")}
 
 
 def greeting(state: State) -> State:
     """Responde a saludos y preguntas generales sobre el sistema."""
     return {
-        **state,
         "answer": (
             "¡Hola! Soy ORBIT, un sistema que analiza los más de "
             "6.000 exoplanetas confirmados del catálogo de la NASA y "
@@ -391,18 +388,17 @@ def greeting(state: State) -> State:
             "que vos me digas.\n\n"
             "¿Qué te gustaría saber?"
         ),
-        "trace": state.get("trace", []) + ["greeting → bienvenida"],
+        "trace": _step(state, "greeting → bienvenida"),
     }
 
 
 def ask_user(state: State) -> State:
     """No se entendió la pregunta, pide que reformule."""
     return {
-        **state,
         "answer": "No estoy seguro de qué querés hacer. ¿Podrías reformular la pregunta? "
                   "Puedo explicarte sobre tipos de exoplanetas, buscar planetas raros "
                   "en el catálogo, o contarte más sobre un resultado anterior.",
-        "trace": state.get("trace", []) + ["ask_user → repreguntando"],
+        "trace": _step(state, "ask_user → repreguntando"),
     }
 
 
