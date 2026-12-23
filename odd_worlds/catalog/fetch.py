@@ -40,10 +40,10 @@ COLUMNS = [
     # ── identificación ──
     "pl_name", "hostname", "discoverymethod", "disc_year",
 
-    # ── las 6 variables del modelo de anomalías ──
+    # ── variables físicas (las del modelo + excentricidad como contexto) ──
     *MODEL_VARS,
 
-    # ── incertidumbres de esas 6 (para marcar mediciones dudosas) ──
+    # ── sus incertidumbres (para marcar mediciones dudosas) ──
     *[f"{v}err{i}" for v in MODEL_VARS for i in (1, 2)],
 
     # ── procedencia: medido o calculado por el archivo ──
@@ -129,7 +129,6 @@ def download(force: bool = False) -> pd.DataFrame:
     }, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(f"descargado: {len(df)} planetas → {CATALOG}")
-    print(f"con las 6 variables completas: {len(df.dropna(subset=MODEL_VARS))}")
     return df
 
 

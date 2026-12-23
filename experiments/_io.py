@@ -20,8 +20,12 @@ def catalog_info() -> dict:
 
 
 def commit() -> str:
+    """Commit del código que generó el reporte; '-dirty' si había cambios sin
+    commitear en el paquete o los experimentos (el reporte no sería reproducible)."""
     r = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT)
-    return r.stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "odd_worlds", "experiments"],
+                           capture_output=True, text=True, cwd=ROOT).stdout.strip()
+    return r.stdout.strip() + ("-dirty" if dirty else "")
 
 
 def write(name: str, data: dict, markdown: str) -> None:

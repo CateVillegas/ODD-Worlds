@@ -98,7 +98,7 @@ decilo explícitamente: es la diferencia entre un hallazgo y un dato roto.
 - Sin tablas.
 
 Contexto del análisis:
-- Planetas analizados: {subset_size} (de {complete_size} con las 6 variables completas; {total_size} en el catálogo)
+- Planetas analizados: {subset_size} (de {complete_size} con las variables del modelo completas; {total_size} en el catálogo)
 - Filtros aplicados: {filters}
 {relaxed_note}
 

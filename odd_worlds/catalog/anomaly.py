@@ -18,7 +18,7 @@ Dos decisiones clave que hay que poder defender:
    reparte y los cortes son más útiles.
 
 2. El score y la atribución son dos pasos distintos. El score viene
-   del modelo mirando las 6 variables juntas (puede detectar rarezas
+   del modelo mirando las 5 variables juntas (puede detectar rarezas
    de combinación). La atribución es posterior: z-score robusto por
    variable, calculado sobre la MISMA matriz que ve el modelo (con log).
    Si se calculara en escala cruda, una variable con cola larga haría
@@ -35,8 +35,13 @@ from sklearn.ensemble import IsolationForest
 
 from odd_worlds.catalog.fetch import CATALOG
 
-# Las 6 variables del modelo, en el mismo orden que en rareza.md.
-FEATURES = ["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens", "pl_eqt", "pl_orbeccen"]
+# Las variables del modelo. La excentricidad NO está, aunque rareza.md la
+# nombra: en el catálogo el 59% vale exactamente 0 y casi ninguno de esos
+# ceros trae error (se ajustó la órbita asumiéndola circular). Con ella
+# adentro el modelo aprendía esa convención. Ver experiments/eccentricity.py
+# y reports/eccentricity.md. Se sigue mostrando como contexto y se puede
+# usar como filtro.
+FEATURES = ["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens", "pl_eqt"]
 
 # Variables a las que se les aplica log: las que tienen distribución
 # muy sesgada (rango de varios órdenes de magnitud).
@@ -57,11 +62,11 @@ N_ESTIMATORS = 1000
 
 
 def load_and_clean() -> pd.DataFrame:
-    """Carga el catálogo y descarta planetas sin las 6 variables completas."""
+    """Carga el catálogo y descarta planetas sin las variables del modelo."""
     df = pd.read_csv(CATALOG)
     before = len(df)
     df = df.dropna(subset=FEATURES).copy()
-    print(f"catálogo: {before} planetas, {len(df)} con las 6 variables completas")
+    print(f"catálogo: {before} planetas, {len(df)} con las variables del modelo completas")
     return df
 
 
@@ -265,6 +270,11 @@ def provenance(df: pd.DataFrame) -> pd.DataFrame:
     }, index=df.index)
 
 
+def _fmt_ecc(e) -> str:
+    """La excentricidad es contexto y puede faltar."""
+    return "s/d" if e is None or pd.isna(e) else f"{e:.2f}"
+
+
 def run(n_estimators: int = N_ESTIMATORS, top_n: int = 20):
     df = load_and_clean()
     print(f"\ncorriendo Isolation Forest ({n_estimators} árboles)…")
@@ -277,7 +287,7 @@ def run(n_estimators: int = N_ESTIMATORS, top_n: int = 20):
         print(f"    score={row['anomaly_score']:.3f}  tipo={row['anomaly_type']}")
         print(f"    P={row['pl_orbper']:.1f}d  R={row['pl_rade']:.1f}Re  "
               f"M={row['pl_bmasse']:.1f}Me  ρ={row['pl_dens']:.2f}  "
-              f"Teq={row['pl_eqt']:.0f}K  e={row['pl_orbeccen']:.2f}")
+              f"Teq={row['pl_eqt']:.0f}K  e={_fmt_ecc(row['pl_orbeccen'])}")
         print()
     return ranked
 

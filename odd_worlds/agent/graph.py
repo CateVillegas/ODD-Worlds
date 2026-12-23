@@ -18,7 +18,7 @@ import pandas as pd
 from langgraph.graph import StateGraph, END
 from pydantic import BaseModel, Field
 
-from odd_worlds.catalog.anomaly import FEATURES, analyze
+from odd_worlds.catalog.anomaly import FEATURES, _fmt_ecc, analyze
 from odd_worlds.catalog import fetch as catalog
 from odd_worlds.kb.search import search as kb_search
 from odd_worlds.agent import llm
@@ -103,6 +103,7 @@ def _step(state: State, msg: str) -> list[str]:
 def _to_records(df: pd.DataFrame) -> list[dict]:
     """Top N como lista de dicts con tipos nativos (serializable)."""
     cols = ["pl_name", "anomaly_score", "anomaly_type", "quality_status", "quality_flag", *FEATURES,
+            "pl_orbeccen",
             "pl_tsm", "pl_esm"]
     cols = [c for c in cols if c in df.columns]
     out = df.head(TOP_N)[cols].astype(object).where(df.head(TOP_N)[cols].notna(), None)
@@ -120,7 +121,7 @@ def _format_scored(results: list[dict], top_n: int = 10) -> str:
             f"drivers={row['anomaly_type']}{flag}\n"
             f"   P={row['pl_orbper']:.1f}d R={row['pl_rade']:.1f}Re "
             f"M={row['pl_bmasse']:.1f}Me ρ={row['pl_dens']:.2f} "
-            f"Teq={row['pl_eqt']:.0f}K e={row['pl_orbeccen']:.2f}"
+            f"Teq={row['pl_eqt']:.0f}K e={_fmt_ecc(row.get('pl_orbeccen'))}"
         )
     return "\n".join(lines)
 
@@ -332,7 +333,7 @@ def insufficient(state: State) -> State:
     n, total = state.get("subset_size", 0), len(catalog.complete_catalog())
     relaxed = state.get("relaxed", [])
     lines = [
-        f"Con esos filtros quedan {n} planetas (de {total} con datos completos). "
+        f"Con esos filtros quedan {n} planetas (de {total} con las variables del modelo completas). "
         f"Con menos de {MIN_SUBSET} el score de rareza no es confiable, así que no los puntué.",
         f"Filtros finales: {describe(state.get('filters', []))}.",
     ]
