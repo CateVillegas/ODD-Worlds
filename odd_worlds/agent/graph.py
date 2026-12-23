@@ -28,7 +28,7 @@ from odd_worlds.kb.search import search as kb_search
 from odd_worlds.agent import llm
 from odd_worlds.agent.prompts import ROUTER, EXPLAIN, REPORT, FILTERS
 from odd_worlds.catalog.filters import (
-    DISCOVERY_METHODS, NUMERIC, FilterSpec, apply_filters, describe,
+    DISCOVERY_METHODS, NUMERIC, FilterSpec, apply_filters, describe, relax_step, relaxable,
 )
 
 
@@ -202,37 +202,15 @@ def query(state: State) -> State:
 
 
 def relax(state: State) -> State:
-    """Afloja el filtro más restrictivo un escalón.
-
-    Estrategia: el filtro que más reduce el dataset se afloja un 30%.
-    """
-    import copy
-    filters = copy.deepcopy(state.get("filters", []))
+    """Afloja un escalón el filtro que hoy limita (ver filters.relax_step)."""
     attempts = state.get("attempts", 0) + 1
-    relaxed = list(state.get("relaxed", []))
-
-    df_full = catalog.complete_catalog()
-    most_restrictive, most_removed = None, 0
-    for i, cond in enumerate(filters):
-        if cond.get("equals") is not None:
-            continue
-        removed = len(df_full) - len(apply_filters(df_full, [cond]))
-        if removed > most_removed:
-            most_removed, most_restrictive = removed, i
-
-    if most_restrictive is not None:
-        cond = filters[most_restrictive]
-        if cond.get("low") is not None:
-            cond["low"] *= 0.7
-        if cond.get("high") is not None:
-            cond["high"] *= 1.3
-        relaxed.append(f"{cond['column']}: aflojado 30%")
-
+    filters, note = relax_step(catalog.complete_catalog(), state.get("filters", []))
+    relaxed = list(state.get("relaxed", [])) + ([note] if note else [])
     return {
         "filters": filters,
         "attempts": attempts,
         "relaxed": relaxed,
-        "trace": _step(state, f"relax → intento {attempts}"),
+        "trace": _step(state, f"relax → intento {attempts}: {note or 'nada que aflojar'}"),
     }
 
 
@@ -408,7 +386,7 @@ def after_query(state: State) -> str:
     attempts = state.get("attempts", 0)
     if size >= MIN_SUBSET:
         return "score"
-    if attempts < MAX_RELAX_ATTEMPTS:
+    if attempts < MAX_RELAX_ATTEMPTS and relaxable(state.get("filters", [])):
         return "relax"
     return "insufficient"
 

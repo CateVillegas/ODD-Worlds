@@ -20,8 +20,10 @@ def test_con_pocos_planetas_no_se_puntua(catalog, fake_llm):
 
 
 def test_cero_planetas_no_crashea(catalog, fake_llm):
-    r = _ask(fake_llm, [{"column": "pl_rade", "low": 1000}])
-    assert r["subset_size"] == 0
+    # Arranca en 0; relax amplía el radio pero el método deja a lo sumo 5.
+    r = _ask(fake_llm, [{"column": "pl_rade", "low": 1000},
+                        {"column": "discoverymethod", "equals": "Imaging"}])
+    assert any(s.startswith("query → 0 planetas") for s in r["trace"])
     assert "insufficient" in r["trace"][-1]
 
 
@@ -29,3 +31,44 @@ def test_insuficiente_no_gasta_llamadas_de_redaccion(catalog, fake_llm):
     _ask(fake_llm, [{"column": "discoverymethod", "equals": "Imaging"}])
     # router + filtros; la respuesta de datos insuficientes es una plantilla.
     assert len(fake_llm.prompts) == 2
+
+
+def test_relax_amplia_intervalos_y_llega_a_50(catalog, fake_llm):
+    mediana = float(catalog.pl_rade.median())
+    r = _ask(fake_llm, [{"column": "pl_rade", "low": mediana, "high": mediana * 1.0001}])
+    assert r["subset_size"] >= MIN_SUBSET
+    assert any(s.startswith("score") for s in r["trace"])
+    # Se informa el valor viejo y el nuevo, no solo "aflojado".
+    assert r["relaxed"] and "→" in r["relaxed"][0]
+
+
+def test_filtro_solo_categorico_no_gasta_intentos(catalog, fake_llm):
+    r = _ask(fake_llm, [{"column": "discoverymethod", "equals": "Imaging"}])
+    assert not any(s.startswith("relax") for s in r["trace"])
+
+
+def test_relax_step_mueve_diez_percentiles():
+    import numpy as np
+    import pandas as pd
+    from odd_worlds.catalog.filters import relax_step
+
+    df = pd.DataFrame({"pl_rade": np.arange(1, 101, dtype=float),
+                       "pl_eqt": np.arange(1, 101, dtype=float)})
+    conds = [{"column": "pl_rade", "low": None, "high": 20.0, "equals": None},
+             {"column": "pl_eqt", "low": 50.0, "high": None, "equals": None}]
+    nuevo, nota = relax_step(df, conds)
+    # pl_rade es el cuello de botella (deja 20 de 100); se mueve a ~percentil 30.
+    assert nuevo[0]["high"] == np.quantile(df.pl_rade, 0.30)
+    assert nuevo[1] == conds[1]
+    assert "pl_rade" in nota
+
+
+def test_relax_step_quita_el_limite_al_llegar_al_extremo():
+    import numpy as np
+    import pandas as pd
+    from odd_worlds.catalog.filters import relax_step
+
+    df = pd.DataFrame({"pl_rade": np.arange(1, 101, dtype=float)})
+    nuevo, nota = relax_step(df, [{"column": "pl_rade", "low": None, "high": 95.0, "equals": None}])
+    assert nuevo == []
+    assert "sin límite" in nota
