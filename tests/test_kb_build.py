@@ -50,3 +50,17 @@ def test_tabla_de_columnas_se_cachea_en_raw(tmp_path, monkeypatch):
     build.chunk_columns(build.COLUMNS_SOURCE)
     build.chunk_columns(build.COLUMNS_SOURCE)
     assert len(llamadas) == 1 and (tmp_path / "columns.html").exists()
+
+
+def test_se_leen_todas_las_tablas_de_columnas(tmp_path, monkeypatch):
+    head = "<tr><th>Database Column Name</th><th>Table Label</th><th>Description</th></tr>"
+    html = (f"<table>{head}<tr><td>pl_controv_flag</td><td>Controversial Flag</td>"
+            f"<td>Flag indicating whether the confirmation status has been questioned</td></tr></table>"
+            f"<table>{head}<tr><td>pl_rade</td><td>Planet Radius [Earth Radius]</td>"
+            f"<td>Length of a line segment from the center of the planet to its surface</td></tr>"
+            f"<tr><td>pl_dens</td><td>Planet Density [g/cm**3]</td><td>Amount of mass per unit of volume</td></tr></table>")
+    monkeypatch.setattr(build, "RAW", tmp_path)
+    (tmp_path / "columns.html").write_text(html, encoding="utf-8")
+    chunks = build.chunk_columns(build.COLUMNS_SOURCE)
+    assert [c["section"] for c in chunks] == ["pl_controv_flag", "pl_rade", "pl_dens"]
+    assert "Planet Radius [Earth Radius]" in chunks[1]["text"]

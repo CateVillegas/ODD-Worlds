@@ -169,27 +169,35 @@ def chunk_columns(url: str) -> list[dict]:
     """Cada definición de columna ya es una unidad completa y corta.
     Cortarla por tamaño sería romperla. Un fragmento por fila de la tabla.
     """
-    tables = pd.read_html(io.StringIO(download_columns(url)))
-    # Nos quedamos con la tabla más larga, que es la de definiciones.
-    table = max(tables, key=len)
-    table.columns = [str(c).strip().lower() for c in table.columns]
-
-    name_col = next((c for c in table.columns if "column" in c or "name" in c), table.columns[0])
-    desc_col = next((c for c in table.columns if "desc" in c), table.columns[-1])
-
+    # La página trae 14 tablas (planeta, estrella, sistema, flags, JWST…)
+    # con la misma estructura. Antes se tomaba solo la más larga y quedaban
+    # afuera columnas que el sistema usa: pl_controv_flag, st_teff,
+    # discoverymethod, pl_nobs_jwst_*.
     chunks = []
-    for _, row in table.iterrows():
-        col_name = str(row[name_col]).strip()
-        desc = str(row[desc_col]).strip()
-        if not col_name or col_name.lower() == "nan" or len(desc) < 10:
+    for table in pd.read_html(io.StringIO(download_columns(url))):
+        table.columns = [str(c).strip().lower() for c in table.columns]
+        name_col = next((c for c in table.columns if "column" in c), None)
+        desc_col = next((c for c in table.columns if "desc" in c), None)
+        if name_col is None or desc_col is None:
             continue
-        chunks.append({
-            "text": f"Columna del catálogo: {col_name}\n\n{desc}",
-            "source": "nasa_archive_columns",
-            "url": url,
-            "section": col_name,
-            "kind": "columna",
-        })
+        label_col = next((c for c in table.columns if "label" in c), None)
+        for _, row in table.iterrows():
+            # "†" en la tabla marca columnas con algo particular; no es parte del nombre.
+            col_name = str(row[name_col]).replace("†", "").strip()
+            desc = str(row[desc_col]).strip()
+            if not col_name or col_name.lower() == "nan" or len(desc) < 10:
+                continue
+            # La etiqueta legible ("Planet Radius [Earth Radius]") trae unidades
+            # y el nombre en lenguaje natural: ayuda a la búsqueda semántica.
+            label = str(row[label_col]).strip() if label_col else ""
+            label = f" — {label}" if label and label.lower() != "nan" else ""
+            chunks.append({
+                "text": f"Columna del catálogo: {col_name}{label}\n\n{desc}",
+                "source": "nasa_archive_columns",
+                "url": url,
+                "section": col_name,
+                "kind": "columna",
+            })
     return chunks
 
 
