@@ -1,0 +1,26 @@
+{"query": "qué es un júpiter caliente", "relevant": [{"source": "nasa_gas_giant", "section": "The Basics"}, {"source": "nasa_gas_giant", "section": "5 Key Gas Giant Facts"}, {"source": "definicion_de_rareza", "section": "Tipos de rareza que ya tienen nombre"}], "kind": "semántica multilingüe"}
+{"query": "planetas que se achicharran pegados a su estrella", "relevant": [{"source": "nasa_gas_giant", "section": "The Basics"}, {"source": "definicion_de_rareza", "section": "Tipos de rareza que ya tienen nombre"}, {"source": "nasa_strange_new_worlds", "section": "KOI-55 b — Hotter than the Sun"}, {"source": "nasa_strange_new_worlds", "section": "WASP-12 b — Being eaten by parent star"}], "kind": "paráfrasis coloquial"}
+{"query": "pl_orbeccen", "relevant": [{"source": "nasa_archive_columns", "section": "pl_orbeccen"}], "kind": "término exacto"}
+{"query": "qué significa pl_tsm", "relevant": [{"source": "nasa_archive_columns", "section": "pl_tsm"}], "kind": "término exacto"}
+{"query": "qué es la temperatura de equilibrio de un planeta", "relevant": [{"source": "nasa_archive_columns", "section": "pl_eqt"}], "kind": "columna por concepto"}
+{"query": "qué quiere decir la excentricidad de una órbita", "relevant": [{"source": "nasa_archive_columns", "section": "pl_orbeccen"}], "kind": "columna por concepto"}
+{"query": "masa mínima msini", "relevant": [{"source": "nasa_archive_columns", "section": "pl_msinie"}, {"source": "nasa_archive_columns", "section": "pl_bmassprov"}, {"source": "nasa_archive_columns", "section": "pl_bmasse"}], "kind": "columna por concepto"}
+{"query": "densidad del planeta en el catálogo", "relevant": [{"source": "nasa_archive_columns", "section": "pl_dens"}], "kind": "columna por concepto"}
+{"query": "qué significa que un planeta sea controvertido", "relevant": [{"source": "nasa_archive_columns", "section": "pl_controv_flag"}], "kind": "columna usada por el sistema"}
+{"query": "temperatura efectiva de la estrella", "relevant": [{"source": "nasa_archive_columns", "section": "st_teff"}], "kind": "columna usada por el sistema"}
+{"query": "método de descubrimiento de un planeta", "relevant": [{"source": "nasa_archive_columns", "section": "discoverymethod"}, {"source": "nasa_what_is_an_exoplanet", "section": "How Do We Find Exoplanets?"}], "kind": "columna usada por el sistema"}
+{"query": "qué es una súper Tierra", "relevant": [{"source": "nasa_super_earth", "section": "Super-Earth Basics"}, {"source": "nasa_super_earth", "section": "5 Key Super-Earth Planet Facts"}, {"source": "nasa_super_earth", "section": "Super-Earths and mini-Neptunes"}], "kind": "semántica"}
+{"query": "qué son los mini Neptunos", "relevant": [{"source": "nasa_super_earth", "section": "Super-Earths and mini-Neptunes"}], "kind": "semántica"}
+{"query": "cómo se descubren los exoplanetas", "relevant": [{"source": "nasa_what_is_an_exoplanet", "section": "How Do We Find Exoplanets?"}, {"source": "nasa_is_earth_an_oddball", "section": "Introducción"}], "kind": "semántica"}
+{"query": "diferencia entre planeta confirmado y candidato", "relevant": [{"source": "nasa_what_is_an_exoplanet", "section": "Confirmed vs. Candidate"}], "kind": "semántica"}
+{"query": "cómo se les pone nombre a los exoplanetas", "relevant": [{"source": "nasa_what_is_an_exoplanet", "section": "How Do We Name Exoplanets?"}], "kind": "semántica"}
+{"query": "la Tierra es un planeta raro o solo es difícil encontrar otros parecidos", "relevant": [{"source": "nasa_is_earth_an_oddball", "section": "Introducción"}, {"source": "nasa_is_earth_an_oddball", "section": "Rare or just difficult?"}], "kind": "semántica"}
+{"query": "qué es el hueco de Fulton en los radios", "relevant": [{"source": "definicion_de_rareza", "section": "Una zona rara que la ciencia ya identificó"}], "kind": "nombre propio en español"}
+{"query": "raro en el catálogo es lo mismo que raro en el universo", "relevant": [{"source": "definicion_de_rareza", "section": "La advertencia más importante: raro en el catálogo no es raro en el universo"}], "kind": "documento propio"}
+{"query": "cómo calcula el sistema si un planeta es raro", "relevant": [{"source": "definicion_de_rareza", "section": "Cómo se calcula"}, {"source": "definicion_de_rareza", "section": "La idea"}], "kind": "documento propio"}
+{"query": "qué variables mira el sistema", "relevant": [{"source": "definicion_de_rareza", "section": "Qué variables se miran"}], "kind": "documento propio"}
+{"query": "planeta que orbita alrededor de dos estrellas", "relevant": [{"source": "nasa_strange_new_worlds", "section": "Kepler-16 b — one planet, two stars"}], "kind": "semántica multilingüe"}
+{"query": "planeta liviano como un malvavisco", "relevant": [{"source": "nasa_strange_new_worlds", "section": "TOI-3757 b — Marshmallow planet"}], "kind": "semántica multilingüe"}
+{"query": "planeta donde llueve vidrio", "relevant": [{"source": "nasa_strange_new_worlds", "section": "HD 189733 b — Rains glass"}], "kind": "semántica multilingüe"}
+{"query": "planeta que se está comiendo su estrella", "relevant": [{"source": "nasa_strange_new_worlds", "section": "WASP-12 b — Being eaten by parent star"}], "kind": "semántica multilingüe"}
+{"query": "los gigantes gaseosos cambian de órbita con el tiempo", "relevant": [{"source": "nasa_gas_giant", "section": "Migrating Giants?"}], "kind": "semántica multilingüe"}
