@@ -1,0 +1,24 @@
+"""Búsqueda híbrida: piezas deterministas, sin cargar el modelo de embeddings."""
+
+import numpy as np
+
+from odd_worlds.kb import search
+
+
+def test_rrf_no_premia_empates_en_cero():
+    # 4 documentos: BM25 solo encontró el 2. Los demás empatan en 0 y no
+    # deben recibir puntos de BM25 por su posición en el array.
+    bm25 = np.array([0.0, 0.0, 3.0, 0.0])
+    cos = np.array([0.1, 0.2, 0.3, 0.9])
+    fused = search.fuse(bm25, cos)
+    assert fused.argmax() in (2, 3)
+    # Sin señal léxica, el orden lo decide solo el coseno.
+    sin_bm25 = search.fuse(np.zeros(4), cos)
+    assert list(np.argsort(-sin_bm25)) == list(np.argsort(-cos))
+
+
+def test_tokenizer_saca_palabras_vacias_y_conserva_columnas():
+    toks = search.tokenize("¿Qué es la excentricidad de pl_orbeccen en los planetas?")
+    assert "pl_orbeccen" in toks and "excentricidad" in toks
+    assert not {"qué", "es", "la", "de", "en", "los"} & set(toks)
+    assert not {"the", "of", "and"} & set(search.tokenize("the mass of the planet and star"))

@@ -27,11 +27,47 @@ KB = DATA / "kb"
 EMBED_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
+# Palabras vacías en español e inglés. Sin esto, BM25 con una pregunta en
+# español sobre un corpus mayormente en inglés solo coincidía en "la", "de",
+# "los", "planetas"…: el único documento en español (rareza.md) ganaba
+# cualquier consulta. Lista corta a propósito: solo palabras funcionales.
+STOPWORDS = set("""
+a al algo como con cual cuales cuál cuáles de del donde dónde el ella en entre es esa ese eso
+esta este esto está están fue ha hay la las le lo los más mas me mi muy no o para pero por
+que qué se sea ser si sí sin sobre son su sus también te tiene tienen un una uno unos unas y ya
+a an and are as at be been but by can do does for from has have how in into is it its of on
+or so than that the their them there these they this to was we were what when where which
+who why will with you your
+""".split())
+
+
 def tokenize(text: str) -> list[str]:
-    """Tokenizador simple para BM25. Minúsculas, y los guiones bajos se
-    conservan para que `pl_orbeccen` quede como un token entero.
+    """Tokenizador para BM25: minúsculas, sin palabras vacías, y los guiones
+    bajos se conservan para que `pl_orbeccen` quede como un token entero.
     """
-    return re.findall(r"[a-zA-Z_áéíóúñ0-9]+", text.lower())
+    return [t for t in re.findall(r"[a-zA-Z_áéíóúüñ0-9]+", text.lower()) if t not in STOPWORDS]
+
+
+RRF_K = 60  # valor estándar del paper original (Cormack et al., 2009)
+
+
+def _rrf(scores: np.ndarray, only_positive: bool = False) -> np.ndarray:
+    """1 / (k + puesto). Con only_positive, los documentos con score 0 no
+    suman nada: para BM25 un 0 significa "no comparte ningún término", y
+    ordenar empates en cero por su posición en el array regalaba puntos a
+    documentos al azar (en la práctica, a los primeros del archivo)."""
+    order = np.argsort(-scores, kind="stable")
+    ranks = np.empty_like(order)
+    ranks[order] = np.arange(len(scores))
+    out = 1.0 / (RRF_K + ranks + 1)
+    if only_positive:
+        out[scores <= 0] = 0.0
+    return out
+
+
+def fuse(bm25_scores: np.ndarray, cosine_scores: np.ndarray) -> np.ndarray:
+    """Reciprocal Rank Fusion de las dos señales."""
+    return _rrf(bm25_scores, only_positive=True) + _rrf(cosine_scores)
 
 
 @lru_cache(maxsize=1)
@@ -73,16 +109,8 @@ def search(query: str, k: int = 5, kind: str | None = None) -> pd.DataFrame:
     # ── fusión: Reciprocal Rank Fusion ─────────────────────────
     # No se pueden sumar los puntajes directamente: BM25 puede dar 14.7 y el
     # coseno 0.62, están en escalas distintas. RRF ignora el valor y usa la
-    # POSICIÓN en cada ranking: cada documento suma 1/(60 + puesto).
-    # El 60 es el valor estándar del paper original; amortigua las diferencias
-    # entre los primeros puestos.
-    def rrf(scores: np.ndarray, k_const: int = 60) -> np.ndarray:
-        order = np.argsort(-scores)          # índices, del mejor al peor
-        ranks = np.empty_like(order)
-        ranks[order] = np.arange(len(scores))  # posición de cada documento
-        return 1.0 / (k_const + ranks + 1)
-
-    fused = rrf(bm25_scores) + rrf(cosine_scores)
+    # POSICIÓN en cada ranking (ver fuse).
+    fused = fuse(bm25_scores, cosine_scores)
 
     out = chunks.copy()
     out["score"] = fused
