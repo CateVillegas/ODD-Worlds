@@ -1,0 +1,250 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "b85f493",
+  "queries": {
+    "todo el catálogo": {
+      "comparable": {
+        "sin_masa": 2892,
+        "completo": 1698,
+        "sin_radio": 1146,
+        "sin_comparables": 0
+      },
+      "top20_lens": {
+        "sin_radio": 6,
+        "completo": 9,
+        "sin_masa": 5
+      },
+      "top20_status": {
+        "valor calculado": 10,
+        "sin error reportado": 8,
+        "ok": 2
+      },
+      "top5": [
+        {
+          "pl_name": "Oph 11 b",
+          "compared_on": "sin_radio",
+          "anomaly_type": "pl_orbper, pl_eqt"
+        },
+        {
+          "pl_name": "HIP 81208 C b",
+          "compared_on": "sin_radio",
+          "anomaly_type": "pl_orbper, pl_eqt"
+        },
+        {
+          "pl_name": "VHS J125601.92-125723.9 b",
+          "compared_on": "completo",
+          "anomaly_type": "pl_orbper, pl_bmasse"
+        },
+        {
+          "pl_name": "CFHTWIR-Oph 98 b",
+          "compared_on": "completo",
+          "anomaly_type": "pl_orbper, pl_eqt"
+        },
+        {
+          "pl_name": "TOI-201 c",
+          "compared_on": "completo",
+          "anomaly_type": "pl_orbper, pl_dens"
+        }
+      ],
+      "recommendations": [
+        {
+          "pl_name": "K2-157 b",
+          "mass_ready": true
+        },
+        {
+          "pl_name": "TOI-201 c",
+          "mass_ready": true
+        },
+        {
+          "pl_name": "Kepler-990 c",
+          "mass_ready": false
+        },
+        {
+          "pl_name": "Kepler-1087 b",
+          "mass_ready": false
+        },
+        {
+          "pl_name": "Kepler-1547 b",
+          "mass_ready": false
+        }
+      ]
+    },
+    "rocosos (R ≤ 1,6)": {
+      "comparable": {
+        "sin_masa": 878,
+        "completo": 193,
+        "sin_radio": 54,
+        "sin_comparables": 0
+      },
+      "top20_lens": {
+        "sin_masa": 20
+      },
+      "top20_status": {
+        "valor calculado": 20
+      },
+      "top5": [
+        {
+          "pl_name": "Kepler-1087 b",
+          "compared_on": "sin_masa",
+          "anomaly_type": "pl_rade, pl_eqt"
+        },
+        {
+          "pl_name": "Kepler-1547 b",
+          "compared_on": "sin_masa",
+          "anomaly_type": "pl_eqt, pl_orbper"
+        },
+        {
+          "pl_name": "Kepler-1126 c",
+          "compared_on": "sin_masa",
+          "anomaly_type": "pl_orbper, pl_eqt"
+        },
+        {
+          "pl_name": "Kepler-444 b",
+          "compared_on": "sin_masa",
+          "anomaly_type": "pl_rade, pl_orbper"
+        },
+        {
+          "pl_name": "Kepler-442 b",
+          "compared_on": "sin_masa",
+          "anomaly_type": "pl_orbper, pl_eqt"
+        }
+      ],
+      "recommendations": [
+        {
+          "pl_name": "GJ 238 b",
+          "mass_ready": false
+        },
+        {
+          "pl_name": "Kepler-444 b",
+          "mass_ready": false
+        },
+        {
+          "pl_name": "Kepler-444 c",
+          "mass_ready": false
+        },
+        {
+          "pl_name": "K2-89 b",
+          "mass_ready": false
+        },
+        {
+          "pl_name": "Kepler-1308 b",
+          "mass_ready": false
+        }
+      ]
+    },
+    "gigantes (R ≥ 6)": {
+      "comparable": {
+        "completo": 894,
+        "sin_radio": 828,
+        "sin_masa": 83,
+        "sin_comparables": 0
+      },
+      "top20_lens": {
+        "sin_radio": 8,
+        "completo": 12
+      },
+      "top20_status": {
+        "valor calculado": 8,
+        "sin error reportado": 6,
+        "ok": 6
+      },
+      "top5": [
+        {
+          "pl_name": "Oph 11 b",
+          "compared_on": "sin_radio",
+          "anomaly_type": "pl_orbper, pl_bmasse"
+        },
+        {
+          "pl_name": "CFHTWIR-Oph 98 b",
+          "compared_on": "completo",
+          "anomaly_type": "pl_orbper, pl_bmasse"
+        },
+        {
+          "pl_name": "VHS J125601.92-125723.9 b",
+          "compared_on": "completo",
+          "anomaly_type": "pl_orbper, pl_bmasse"
+        },
+        {
+          "pl_name": "HIP 81208 C b",
+          "compared_on": "sin_radio",
+          "anomaly_type": "combinación"
+        },
+        {
+          "pl_name": "HIP 21152 b",
+          "compared_on": "sin_radio",
+          "anomaly_type": "combinación"
+        }
+      ],
+      "recommendations": [
+        {
+          "pl_name": "TOI-791 b",
+          "mass_ready": true
+        },
+        {
+          "pl_name": "Kepler-79 d",
+          "mass_ready": true
+        },
+        {
+          "pl_name": "Kepler-87 c",
+          "mass_ready": true
+        },
+        {
+          "pl_name": "KELT-1 b",
+          "mass_ready": true
+        },
+        {
+          "pl_name": "TOI-201 c",
+          "mass_ready": true
+        }
+      ]
+    },
+    "velocidad radial": {
+      "comparable": {
+        "sin_radio": 1129,
+        "sin_comparables": 0
+      },
+      "top20_lens": {
+        "sin_radio": 20
+      },
+      "top20_status": {
+        "ok": 1,
+        "valor calculado": 18,
+        "sin error reportado": 1
+      },
+      "top5": [
+        {
+          "pl_name": "55 Cnc e",
+          "compared_on": "sin_radio",
+          "anomaly_type": "pl_eqt, pl_orbper"
+        },
+        {
+          "pl_name": "HD 143105 b",
+          "compared_on": "sin_radio",
+          "anomaly_type": "pl_eqt, pl_orbper"
+        },
+        {
+          "pl_name": "GJ 2030 b",
+          "compared_on": "sin_radio",
+          "anomaly_type": "pl_eqt, pl_orbper"
+        },
+        {
+          "pl_name": "HD 86081 b",
+          "compared_on": "sin_radio",
+          "anomaly_type": "pl_eqt, pl_orbper"
+        },
+        {
+          "pl_name": "HD 24085 b",
+          "compared_on": "sin_radio",
+          "anomaly_type": "pl_eqt, pl_orbper"
+        }
+      ],
+      "recommendations": [
+        {
+          "pl_name": "HD 158259 b",
+          "mass_ready": false
+        }
+      ]
+    }
+  }
+}
