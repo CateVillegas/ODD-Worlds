@@ -26,7 +26,10 @@ from odd_worlds.catalog.anomaly import (
 from odd_worlds.catalog import fetch as catalog
 from odd_worlds.kb.search import search as kb_search
 from odd_worlds.agent import llm
-from odd_worlds.agent.prompts import ROUTER, EXPLAIN, REPORT
+from odd_worlds.agent.prompts import ROUTER, EXPLAIN, REPORT, FILTERS
+from odd_worlds.catalog.filters import (
+    DISCOVERY_METHODS, NUMERIC, FilterSpec, apply_filters, describe,
+)
 
 
 MAX_RELAX_ATTEMPTS = 3
@@ -77,26 +80,6 @@ def _step(state: State, msg: str) -> list[str]:
     nodos de LangGraph deben devolver updates, no modificar su entrada.
     """
     return state.get("trace", []) + [msg]
-
-
-def _apply_filters(df: pd.DataFrame, filters: dict) -> pd.DataFrame:
-    for col, condition in filters.items():
-        if col not in df.columns:
-            continue
-        for op, val in condition.items():
-            if op == "gt":
-                df = df[df[col] > val]
-            elif op == "lt":
-                df = df[df[col] < val]
-            elif op == "gte":
-                df = df[df[col] >= val]
-            elif op == "lte":
-                df = df[df[col] <= val]
-            elif op == "eq":
-                df = df[df[col] == val]
-            elif op == "between" and isinstance(val, list) and len(val) == 2:
-                df = df[(df[col] >= val[0]) & (df[col] <= val[1])]
-    return df
 
 
 def _to_records(df: pd.DataFrame) -> list[dict]:
@@ -187,41 +170,23 @@ def parse_filters(state: State) -> State:
     Le pide al LLM que devuelva un JSON con los filtros. Si no puede
     parsear la respuesta, deja filtros vacíos (se analiza todo).
     """
-    prompt = f"""\
-Traducí esta pregunta a filtros sobre un catálogo de exoplanetas.
-Devolvé SOLO un JSON con los filtros aplicables. Las columnas disponibles son:
-- pl_orbper: período orbital en días
-- pl_rade: radio en radios terrestres (rocoso < 1.6, super-Tierra 1.6-4, gigante > 4)
-- pl_bmasse: masa en masas terrestres
-- pl_dens: densidad en g/cm³
-- pl_eqt: temperatura de equilibrio en Kelvin (caliente > 1000, templado 200-400)
-- pl_orbeccen: excentricidad (0 = circular, > 0.3 = excéntrica)
-- discoverymethod: método de descubrimiento (Transit, Radial Velocity, etc.)
-- st_teff: temperatura de la estrella en K (fría < 3500, solar 5000-6000)
-
-Formato del JSON: {{"columna": {{"op": "valor"}}}}
-Operadores: "gt", "lt", "gte", "lte", "eq", "between" (con lista [min, max])
-
-Ejemplo para "planetas rocosos calientes":
-{{"pl_rade": {{"lt": 1.6}}, "pl_eqt": {{"gt": 1000}}}}
-
-Si la pregunta es muy general ("buscame planetas raros"), devolvé {{}}.
-
-Pregunta: {state["question"]}
-"""
-    raw = _call_llm(prompt)
-    cleaned = raw.strip().removeprefix("```json").removesuffix("```").strip()
+    prompt = FILTERS.format(
+        question=state["question"],
+        methods=", ".join(DISCOVERY_METHODS),
+        columns="\n".join(f"- {c}: {d}" for c, d in NUMERIC.items()),
+    )
     try:
-        filters = json.loads(cleaned)
-    except json.JSONDecodeError:
-        filters = {}
+        spec = llm.call_structured(prompt, FilterSpec)
+        filters = [c.model_dump() for c in spec.conditions]
+    except llm.LLMError:
+        filters = []
 
     return {
         "filters": filters,
         "attempts": 0,
         "relaxed": [],
         "results": [],
-        "trace": _step(state, f"parse_filters → {filters if filters else 'sin filtros'}"),
+        "trace": _step(state, f"parse_filters → {describe(filters)}"),
     }
 
 
@@ -230,7 +195,7 @@ def query(state: State) -> State:
     df = catalog.complete_catalog()
     total = len(df)
 
-    df = _apply_filters(df, state.get("filters", {}))
+    df = apply_filters(df, state.get("filters", []))
     return {"subset_size": len(df),
             "trace": _step(state, f"query → {len(df)} planetas (de {total} completos)")}
 
@@ -239,61 +204,40 @@ def relax(state: State) -> State:
     """Afloja el filtro más restrictivo un escalón.
 
     Estrategia: el filtro que más reduce el dataset se afloja un 30%.
-    Si es un "gt", se baja; si es un "lt", se sube.
     """
     import copy
-    filters = copy.deepcopy(state.get("filters", {}))
+    filters = copy.deepcopy(state.get("filters", []))
     attempts = state.get("attempts", 0) + 1
     relaxed = list(state.get("relaxed", []))
 
     df_full = catalog.complete_catalog()
-
-    # Buscar cuál filtro descarta más planetas
-    most_restrictive = None
-    most_removed = 0
-
-    for col, condition in filters.items():
-        if col not in df_full.columns:
+    most_restrictive, most_removed = None, 0
+    for i, cond in enumerate(filters):
+        if cond.get("equals") is not None:
             continue
-        remaining = df_full.copy()
-        for op, val in condition.items():
-            if op == "gt":
-                remaining = remaining[remaining[col] > val]
-            elif op == "lt":
-                remaining = remaining[remaining[col] < val]
-            elif op == "gte":
-                remaining = remaining[remaining[col] >= val]
-            elif op == "lte":
-                remaining = remaining[remaining[col] <= val]
-
-        removed = len(df_full) - len(remaining)
+        removed = len(df_full) - len(apply_filters(df_full, [cond]))
         if removed > most_removed:
-            most_removed = removed
-            most_restrictive = col
+            most_removed, most_restrictive = removed, i
 
-    if most_restrictive and most_restrictive in filters:
+    if most_restrictive is not None:
         cond = filters[most_restrictive]
-        for op in list(cond.keys()):
-            val = cond[op]
-            if isinstance(val, (int, float)):
-                if op in ("gt", "gte"):
-                    cond[op] = val * 0.7
-                elif op in ("lt", "lte"):
-                    cond[op] = val * 1.3
-        filters[most_restrictive] = cond
-        relaxed.append(f"{most_restrictive}: aflojado 30%")
+        if cond.get("low") is not None:
+            cond["low"] *= 0.7
+        if cond.get("high") is not None:
+            cond["high"] *= 1.3
+        relaxed.append(f"{cond['column']}: aflojado 30%")
 
     return {
         "filters": filters,
         "attempts": attempts,
         "relaxed": relaxed,
-        "trace": _step(state, f"relax → intento {attempts}, aflojé {most_restrictive}"),
+        "trace": _step(state, f"relax → intento {attempts}"),
     }
 
 
 def score(state: State) -> State:
     """Corre Isolation Forest y atribución sobre el subconjunto."""
-    df = _apply_filters(catalog.complete_catalog(), state.get("filters", {})).copy()
+    df = apply_filters(catalog.complete_catalog(), state.get("filters", [])).copy()
 
     X = prepare_features(df)
     df["anomaly_score"] = score_anomalies(X)
@@ -332,9 +276,7 @@ def report(state: State) -> State:
     if relaxed:
         relaxed_note = "- Se aflojaron filtros: " + "; ".join(relaxed)
 
-    filters_str = json.dumps(state.get("filters", {}), ensure_ascii=False)
-    if filters_str == "{}":
-        filters_str = "ninguno (catálogo completo)"
+    filters_str = describe(state.get("filters", []))
 
     prompt = REPORT.format(
         question=state["question"],

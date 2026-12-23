@@ -109,3 +109,32 @@ Resultados (ordenados por score de anomalía):
 Pregunta original del usuario:
 {question}
 """
+
+# ─────────────────────────────────────────────────────────────
+# Filters: pregunta → condiciones sobre el catálogo
+# ─────────────────────────────────────────────────────────────
+# Salida estructurada: el schema (FilterSpec) lo recibe Gemini aparte, así
+# que el prompt solo explica el significado de cada columna y las
+# convenciones físicas que el modelo no tiene por qué conocer.
+
+FILTERS = """\
+Traducí esta pregunta a condiciones sobre un catálogo de exoplanetas.
+
+Cada condición tiene "column" y, según el tipo:
+- columnas numéricas: "low" y/o "high" (límites del intervalo)
+- discoverymethod: "equals" con uno de estos valores exactos: {methods}
+
+Columnas numéricas:
+{columns}
+
+Referencias para traducir palabras a números:
+- rocoso: pl_rade high 1.6 · súper-Tierra/mini-Neptuno: pl_rade 1.6 a 4 · gigante: pl_rade low 4
+- caliente: pl_eqt low 1000 · templado: pl_eqt 200 a 400
+- excéntrica: pl_orbeccen low 0.3
+- estrella fría (enana roja): st_teff high 3500 · estrella tipo Sol: st_teff 5000 a 6000
+
+Usá solo condiciones que la pregunta pida. Si la pregunta es general
+("buscame planetas raros"), devolvé "conditions": [].
+
+Pregunta: {question}
+"""
