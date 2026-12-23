@@ -1,0 +1,67 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "3f0203e",
+  "k": 20,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "reference_trees": 5000,
+  "n_planets": 5220,
+  "rows": [
+    {
+      "n_estimators": 50,
+      "vs_reference_mean": 13.5,
+      "vs_reference_min": 12,
+      "vs_reference_max": 15,
+      "between_seeds_mean": 11.2,
+      "between_seeds_min": 8,
+      "between_seeds_max": 15
+    },
+    {
+      "n_estimators": 100,
+      "vs_reference_mean": 15.8,
+      "vs_reference_min": 13,
+      "vs_reference_max": 19,
+      "between_seeds_mean": 14.0,
+      "between_seeds_min": 11,
+      "between_seeds_max": 17
+    },
+    {
+      "n_estimators": 300,
+      "vs_reference_mean": 17.2,
+      "vs_reference_min": 16,
+      "vs_reference_max": 20,
+      "between_seeds_mean": 16.1,
+      "between_seeds_min": 14,
+      "between_seeds_max": 19
+    },
+    {
+      "n_estimators": 500,
+      "vs_reference_mean": 17.9,
+      "vs_reference_min": 16,
+      "vs_reference_max": 19,
+      "between_seeds_mean": 17.1,
+      "between_seeds_min": 14,
+      "between_seeds_max": 19
+    },
+    {
+      "n_estimators": 1000,
+      "vs_reference_mean": 18.4,
+      "vs_reference_min": 18,
+      "vs_reference_max": 19,
+      "between_seeds_mean": 17.7,
+      "between_seeds_min": 16,
+      "between_seeds_max": 20
+    }
+  ]
+}

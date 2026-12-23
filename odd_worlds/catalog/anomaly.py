@@ -49,9 +49,11 @@ Z_THRESHOLD = 3.0
 # (1 / Φ⁻¹(3/4)).
 MAD_TO_SIGMA = 1.4826
 
-# Validado con test de estabilidad: con 300 el top 20 coincide 19/20
-# con 500. Con 100 todavía se mueven 2 planetas.
-N_ESTIMATORS = 300
+# Elegido con experiments/stability.py (10 semillas independientes; ver
+# reports/stability.md): es la cantidad más chica en la que el top 20 queda
+# cerca de la referencia en todas las semillas. Cuesta ~1-2 s sobre el
+# catálogo completo, poco al lado de las llamadas al LLM.
+N_ESTIMATORS = 1000
 
 
 def load_and_clean() -> pd.DataFrame:
@@ -63,15 +65,15 @@ def load_and_clean() -> pd.DataFrame:
     return df
 
 
-def prepare_features(df: pd.DataFrame) -> pd.DataFrame:
+def prepare_features(df: pd.DataFrame, features: list[str] | None = None) -> pd.DataFrame:
     """Aplica log donde la distribución lo necesita.
 
     No se usa StandardScaler: Isolation Forest corta al azar dentro
     del rango de cada variable, así que una transformación lineal
     no cambia el ranking. Lo que importa es la forma.
     """
-    X = df[FEATURES].copy()
-    for col in LOG_COLS:
+    X = df[features or FEATURES].copy()
+    for col in [c for c in LOG_COLS if c in X.columns]:
         # clip en un mínimo pequeño para evitar log(0)
         X[col] = np.log10(X[col].clip(lower=1e-6))
     return X
@@ -102,7 +104,7 @@ def score_anomalies(X: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
 def robust_sigma(X: pd.DataFrame) -> pd.Series:
     """Dispersión robusta por variable (MAD escalada; desvío si la MAD es 0)."""
     out = {}
-    for col in FEATURES:
+    for col in X.columns:
         mad = MAD_TO_SIGMA * (X[col] - X[col].median()).abs().median()
         out[col] = mad if mad > 0 else X[col].std()
     return pd.Series(out)
@@ -116,17 +118,16 @@ def attribute(X: pd.DataFrame) -> pd.DataFrame:
     Usa mediana y MAD (median absolute deviation) en vez de media y desvío
     porque son robustos a outliers — justamente lo que estamos buscando.
     """
-    X = X[FEATURES]
     sigma = robust_sigma(X)
     zscores = pd.DataFrame(index=X.index)
-    for col in FEATURES:
+    for col in X.columns:
         zscores[f"z_{col}"] = ((X[col] - X[col].median()) / sigma[col]).abs()
 
     return zscores
 
 
 def analyze(df: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
-            random_state: int = 42) -> pd.DataFrame:
+            random_state: int = 42, features: list[str] | None = None) -> pd.DataFrame:
     """El pipeline completo sobre un subconjunto, en un solo lugar.
 
     Lo usan el grafo, el CLI y los experimentos: antes cada uno repetía los
@@ -134,7 +135,7 @@ def analyze(df: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
     Devuelve una copia ordenada de más a menos raro.
     """
     df = df.copy()
-    X = prepare_features(df)
+    X = prepare_features(df, features)
     df["anomaly_score"] = score_anomalies(X, n_estimators, random_state)
     z = attribute(X)
     df = pd.concat([df, z], axis=1)
@@ -204,7 +205,7 @@ def flag_quality(df: pd.DataFrame, X: pd.DataFrame) -> pd.DataFrame:
         add(suspect, df["pl_controv_flag"] == 1, "confirmación cuestionada")
     lo, hi = DENSITY_RANGE
     add(suspect, (df["pl_dens"] > hi) | (df["pl_dens"] < lo), "densidad físicamente imposible")
-    for col in FEATURES:
+    for col in X.columns:  # las variables que ve el modelo
         if f"{col}err1" not in df.columns:
             add(missing, np.ones(len(df), bool), col)
             continue
@@ -281,39 +282,5 @@ def run(n_estimators: int = N_ESTIMATORS, top_n: int = 20):
     return ranked
 
 
-def stability_test(top_n: int = 20):
-    """Compara el top N con distintas cantidades de árboles.
-
-    Si el top se mantiene estable entre 100 y 300, no hace falta más.
-    Corre rápido: Isolation Forest sobre 5.000 filas tarda milisegundos.
-    """
-    df = load_and_clean()
-    X = prepare_features(df)
-
-    tree_counts = [50, 100, 300, 500]
-    tops: dict[int, set[str]] = {}
-
-    for n in tree_counts:
-        scores = score_anomalies(X, n_estimators=n)
-        df_tmp = df.copy()
-        df_tmp["anomaly_score"] = scores
-        top_names = set(df_tmp.nlargest(top_n, "anomaly_score")["pl_name"])
-        tops[n] = top_names
-
-    print(f"\n── estabilidad del top {top_n} ──\n")
-    print(f"{'árboles':>10s}  {'coinciden con 500':>20s}  {'planetas que cambian'}")
-    for n in tree_counts:
-        shared = len(tops[n] & tops[500])
-        diff = tops[n] - tops[500]
-        diff_str = ", ".join(sorted(diff)[:3])
-        if len(diff) > 3:
-            diff_str += f" (+{len(diff)-3} más)"
-        print(f"{n:>10d}  {shared:>20d}/{top_n}  {diff_str if diff else '—'}")
-
-
 if __name__ == "__main__":
-    import sys
-    if "--stability" in sys.argv:
-        stability_test()
-    else:
-        run()
+    run()
