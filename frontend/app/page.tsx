@@ -1,10 +1,5 @@
-import { AppFrame } from "@/components/app-frame"
-import { ChatWorkspace } from "@/components/chat/chat-workspace"
+import { Workspace } from "@/components/workspace"
 
 export default function Page() {
-  return (
-    <AppFrame>
-      <ChatWorkspace />
-    </AppFrame>
-  )
+  return <Workspace />
 }
