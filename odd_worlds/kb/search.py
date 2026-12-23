@@ -22,7 +22,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from rank_bm25 import BM25Okapi
-from sentence_transformers import SentenceTransformer
 
 KB = Path("data/kb")
 EMBED_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -40,6 +39,10 @@ def load():
     """Carga todo en memoria una vez. 300 fragmentos entran sin problema,
     por eso no hace falta ninguna base de datos vectorial.
     """
+    # Import diferido: sentence-transformers trae torch y tarda en cargar.
+    # Solo lo paga quien de verdad busca en la KB.
+    from sentence_transformers import SentenceTransformer
+
     chunks = pd.read_parquet(KB / "chunks.parquet")
     vectors = np.load(KB / "embeddings.npy")
     bm25 = BM25Okapi([tokenize(t) for t in chunks["text"]])

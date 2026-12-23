@@ -18,9 +18,6 @@ import odd_worlds.agent.graph as graph_module
 from odd_worlds.agent.graph import build_graph
 from odd_worlds.kb.search import load as preload_kb
 
-graph_module._client = graph_module.genai.Client(
-    api_key=os.environ.get("GEMINI_API_KEY", ""),
-)
 
 print("cargando modelo de embeddings...", flush=True)
 preload_kb()

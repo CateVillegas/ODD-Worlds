@@ -15,7 +15,6 @@ import os
 import sys
 from typing import TypedDict
 
-from google import genai
 import numpy as np
 import pandas as pd
 from langgraph.graph import StateGraph, END
@@ -26,13 +25,9 @@ from odd_worlds.catalog.anomaly import (
 )
 from odd_worlds.catalog.fetch import fetch
 from odd_worlds.kb.search import search as kb_search
+from odd_worlds.agent import llm
 from odd_worlds.agent.prompts import ROUTER, EXPLAIN, REPORT
 
-
-# ── configuración de Gemini ──────────────────────────────────
-
-_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-_MODEL = "gemini-3.6-flash"
 
 MAX_RELAX_ATTEMPTS = 3
 MIN_SUBSET = 50
@@ -58,18 +53,7 @@ class State(TypedDict, total=False):
 # ── helpers ──────────────────────────────────────────────────
 
 def _call_llm(prompt: str, max_tokens: int = 400) -> str:
-    """Una sola función para todas las llamadas a Gemini."""
-    from google.genai import types
-    try:
-        resp = _client.models.generate_content(
-            model=_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(max_output_tokens=max_tokens),
-        )
-        return (resp.text or "").strip()
-    except Exception as e:
-        print(f"[_call_llm] error: {e}", flush=True)
-        raise
+    return llm.call_text(prompt, max_tokens)
 
 
 def _format_kb_hits(hits: pd.DataFrame) -> str:
@@ -514,9 +498,6 @@ def run(question: str, thread_id: str | None = None,
 if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv()
-
-    # Re-crear el cliente con la key cargada de .env
-    _client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY", ""))
 
     q = " ".join(sys.argv[1:]) or "que tipos de exoplanetas existen"
     print(f"pregunta: {q}\n")
