@@ -177,6 +177,14 @@ Ahora la dispersión de referencia es la del catálogo completo: el estado es un
 
 Lo que **no** cambia: aun así, 16 del top 20 de los rocosos siguen siendo sospechosos. Tiene lógica: un dato roto (una densidad imposible) es, por definición, lo más "raro" del catálogo. Eso lo resuelve la sección siguiente.
 
+### Los sospechosos van en una lista aparte
+
+Aunque la calidad ya no dependa de la pregunta, un dato roto sigue siendo lo más raro del catálogo: una densidad físicamente imposible queda lejísimos de todo. Compartiendo ranking con los planetas buenos, los datos rotos ocupaban los primeros puestos (16 de 20 entre los rocosos, `reports/quality_by_query.md`) y el usuario tenía que saltearlos a mano.
+
+Ahora `score` separa: `results` son los 20 más raros **sin** sospechosos, y `suspects` los 10 más raros **entre** los sospechosos, cada uno con su motivo. La regla de producto era "se marca, no se descarta en silencio": siguen visibles, en su propia sección, y el informe dice cuántos son y por qué. Tests: `test_los_sospechosos_van_aparte`, `test_informe_y_seguimiento_conocen_a_los_sospechosos`.
+
+Alternativa descartada: sacar los sospechosos antes de entrenar Isolation Forest. Cambiaría la población contra la que se mide la rareza de los demás según un criterio de calidad, y un sospechoso por "confirmación cuestionada" puede tener parámetros normales. Separar después de puntuar no toca el modelo.
+
 ### La rareza depende de la consulta
 
 El grafo corre Isolation Forest sobre el subconjunto filtrado de cada pregunta: un planeta puede ser normal entre todos y rarísimo entre los terrestres. Consecuencia que hay que saber decir: los scores no son comparables entre consultas (están normalizados dentro de cada subconjunto).
@@ -213,7 +221,7 @@ Todo se persiste con el checkpointer de SQLite, así que **solo valores serializ
 - **relax**: afloja la condición que es el cuello de botella (la que más planetas agrega si se saca, dado el resto) **10 percentiles del catálogo** por límite. Percentiles y no porcentaje porque las columnas tienen escalas muy distintas. Anota "antes → después". Las igualdades no se aflojan.
 - **score**: `analyze()`, el pipeline único de features, score, atribución y calidad.
 - **observability**: del top, recomienda los no sospechosos, sin observaciones JWST aprobadas y con TSM, ordenados por TSM con su percentil en el catálogo. No usa umbrales propios.
-- **report**: redacta con números y recomendaciones. Si Gemini falla, cae a una plantilla con los mismos números.
+- **report**: la **lectura** que va arriba de la tabla (4 a 7 oraciones): qué se analizó, qué patrón explica la rareza (con el signo de cada variable), cuántos sospechosos quedaron aparte y la recomendación. Antes listaba los 5 primeros con todos sus números; desde que la interfaz muestra la tabla, repetirlos en prosa era ruido. Si Gemini falla, cae a una plantilla con los números.
 - **insufficient**: < 100 planetas y no queda nada que aflojar. Plantilla, sin LLM.
 - **followup**, **greeting**, **ask_user**, **cant_filter**.
 

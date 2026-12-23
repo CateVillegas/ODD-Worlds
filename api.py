@@ -59,6 +59,7 @@ class Analysis(BaseModel):
     subset_size: int | None
     relaxed: list[str]
     results: list[dict[str, Any]]
+    suspects: list[dict[str, Any]]
     recommendations: list[dict[str, Any]]
 
 
@@ -85,6 +86,7 @@ def _analysis(state: dict) -> Analysis | None:
         subset_size=state.get("subset_size"),
         relaxed=state.get("relaxed", []),
         results=state.get("results", []) if scored else [],
+        suspects=state.get("suspects", []) if scored else [],
         recommendations=state.get("recommendations", []) if scored else [],
     )
 

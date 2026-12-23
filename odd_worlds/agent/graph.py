@@ -35,6 +35,9 @@ MAX_RELAX_ATTEMPTS = 3
 # población es 0.6; con 100, 0.8. Ver reports/min_subset.md.
 MIN_SUBSET = 100
 
+# Cuántos sospechosos se muestran aparte (los más raros entre ellos).
+MAX_SUSPECTS = 10
+
 
 # ── estado del grafo ─────────────────────────────────────────
 
@@ -52,6 +55,7 @@ class State(TypedDict, total=False):
     attempts: int
     relaxed: list[str]
     results: list[dict]
+    suspects: list[dict]
     recommendations: list[dict]
     filters_failed: bool
     kb_hits: str
@@ -108,9 +112,9 @@ def _step(state: State, msg: str) -> list[str]:
 JWST_COLS = ["pl_nobs_jwst_tran", "pl_nobs_jwst_e", "pl_nobs_jwst_di", "pl_nobs_jwst_pc"]
 
 
-def _to_records(df: pd.DataFrame) -> list[dict]:
-    """Top N como lista de dicts con tipos nativos (serializable)."""
-    df = df.head(TOP_N).copy()
+def _to_records(df: pd.DataFrame, n: int = TOP_N) -> list[dict]:
+    """Top n como lista de dicts con tipos nativos (serializable)."""
+    df = df.head(n).copy()
     # Observaciones del JWST ya aprobadas, de cualquier tipo (tránsito,
     # eclipse, imagen directa, curva de fase).
     present = [c for c in JWST_COLS if c in df.columns]
@@ -121,7 +125,7 @@ def _to_records(df: pd.DataFrame) -> list[dict]:
             "anomaly_score", "anomaly_type", "quality_status", "quality_flag", *FEATURES,
             *[f"z_{f}" for f in FEATURES], "pl_orbeccen", "pl_tsm", "pl_esm", "jwst_obs"]
     cols = [c for c in cols if c in df.columns]
-    out = df.head(TOP_N)[cols].astype(object).where(df.head(TOP_N)[cols].notna(), None)
+    out = df[cols].astype(object).where(df[cols].notna(), None)
     return out.to_dict(orient="records")
 
 
@@ -140,15 +144,30 @@ def _format_recommendations(recs: list[dict]) -> str:
     )
 
 
+def _format_drivers(row: dict) -> str:
+    """Las dos variables que más empujan, con signo: '+' es por encima de la mediana."""
+    z = {f: row[f"z_{f}"] for f in FEATURES if row.get(f"z_{f}") is not None}
+    top = sorted(z, key=lambda f: abs(z[f]), reverse=True)[:2]
+    return ", ".join(f"{f} z={z[f]:+.1f}" for f in top)
+
+
+def _format_suspects(suspects: list[dict]) -> str:
+    if not suspects:
+        return "Ninguno."
+    return "\n".join(f"{i}. {r['pl_name']} — {r['quality_flag']} (score={r['anomaly_score']:.3f})"
+                     for i, r in enumerate(suspects, 1))
+
+
 def _format_scored(results: list[dict], top_n: int = 10) -> str:
     """Formatea los resultados del scoring para el prompt de reporte."""
     lines = []
     for i, row in enumerate(results[:top_n], 1):
         status = row.get("quality_status", "ok")
         flag = f" [{status}: {row['quality_flag']}]" if status != "ok" else " [ok]"
+        drivers = _format_drivers(row) or row["anomaly_type"]
         lines.append(
             f"{i}. {row['pl_name']} — score={row['anomaly_score']:.3f}, "
-            f"drivers={row['anomaly_type']}{flag}\n"
+            f"tipo={row['anomaly_type']}, variables: {drivers}{flag}\n"
             f"   P={row['pl_orbper']:.1f}d R={row['pl_rade']:.1f}Re "
             f"M={row['pl_bmasse']:.1f}Me ρ={row['pl_dens']:.2f} "
             f"Teq={row['pl_eqt']:.0f}K e={_fmt_ecc(row.get('pl_orbeccen'))}\n"
@@ -248,6 +267,7 @@ def parse_filters(state: State) -> State:
         "attempts": 0,
         "relaxed": [],
         "results": [],
+        "suspects": [],
         "recommendations": [],
         "trace": _step(state, f"parse_filters → {describe(filters)}"),
     }
@@ -283,10 +303,18 @@ def score(state: State) -> State:
     # La rareza se mide dentro de la pregunta; la calidad, contra el catálogo.
     scored = analyze(df, reference=full)
 
-    n_flagged = (scored.head(10)["quality_status"] != "ok").sum()
-    n_combo = (scored.head(10)["anomaly_type"] == "combinación").sum()
-    return {"results": _to_records(scored),
-            "trace": _step(state, f"score → top 10: {n_flagged} no-ok, {n_combo} combinación")}
+    # Un dato roto (densidad imposible, error enorme) es lo más "raro" que
+    # hay: compartiendo ranking ocupaba los primeros lugares (16 de 20 entre
+    # los rocosos, reports/quality_by_query.md). Van en una lista aparte,
+    # con su motivo: se muestran, no se esconden.
+    bad = scored["quality_status"] == "sospechoso"
+    clean, suspects = scored[~bad], scored[bad]
+    n_flagged = (clean.head(10)["quality_status"] != "ok").sum()
+    n_combo = (clean.head(10)["anomaly_type"] == "combinación").sum()
+    return {"results": _to_records(clean),
+            "suspects": _to_records(suspects, MAX_SUSPECTS),
+            "trace": _step(state, f"score → top 10: {n_flagged} no-ok, {n_combo} combinación; "
+                                  f"{len(suspects)} sospechosos aparte")}
 
 
 # Cuántos candidatos a observar se recomiendan.
@@ -338,6 +366,7 @@ def report(state: State) -> State:
         filters=filters_str,
         relaxed_note=relaxed_note,
         scored=_format_scored(scored),
+        suspects=_format_suspects(state.get("suspects", [])),
         recommendations=_format_recommendations(state.get("recommendations", [])),
     )
     try:
@@ -350,7 +379,9 @@ def report(state: State) -> State:
             f"está hecho. Analicé {state['subset_size']} planetas con filtros: {filters_str}.\n\n"
             f"Los más raros:\n{_format_scored(scored, top_n=5)}\n\n"
             f"Recomendados para observar:\n"
-            f"{_format_recommendations(state.get('recommendations', []))}"
+            f"{_format_recommendations(state.get('recommendations', []))}\n\n"
+            f"Sospechosos apartados (probables errores de dato):\n"
+            f"{_format_suspects(state.get('suspects', []))}"
         )
         step = "report → plantilla (falló el LLM)"
 
@@ -367,7 +398,8 @@ def followup(state: State) -> State:
             "trace": _step(state, "followup → sin datos previos"),
         }
 
-    context = _format_scored(scored)
+    context = (_format_scored(scored) + "\n\nSospechosos apartados (probables errores de dato):\n"
+               + _format_suspects(state.get("suspects", [])))
     prompt = FOLLOWUP.format(results=context, question=state["question"])
     try:
         answer = _call_llm(prompt)

@@ -62,6 +62,8 @@ def test_analisis_devuelve_datos_estructurados():
              "filters": [{"column": "pl_rade", "low": None, "high": 1.6, "equals": None}],
              "subset_size": 120, "relaxed": ["pl_rade: 1.6 → 1.9"],
              "results": [_RESULT],
+             "suspects": [{**_RESULT, "pl_name": "Roto b", "quality_status": "sospechoso",
+                           "quality_flag": "densidad físicamente imposible"}],
              "recommendations": [{"pl_name": "X b", "pl_tsm": 50.0, "tsm_percentile": 90.0,
                                   "quality_status": "ok"}]}
     body = _client(_StateGraph(state)).post("/chat", json={"message": "rocosos raros"}).json()
@@ -71,6 +73,7 @@ def test_analisis_devuelve_datos_estructurados():
     assert a["filters"][0]["column"] == "pl_rade" and a["relaxed"] == ["pl_rade: 1.6 → 1.9"]
     assert a["results"][0]["z_pl_dens"] == -4.2
     assert a["recommendations"][0]["pl_name"] == "X b"
+    assert a["suspects"][0]["quality_flag"] == "densidad físicamente imposible"
 
 
 def test_datos_insuficientes_tambien_se_informan():

@@ -83,32 +83,39 @@ Pregunta:
 # ─────────────────────────────────────────────────────────────
 
 REPORT = """\
-Sos el redactor de informes de Odd Worlds. Tenés los resultados de un \
-análisis de anomalías sobre exoplanetas, ya calculados.
+Sos el redactor de informes de Odd Worlds. La interfaz ya le muestra al \
+usuario la tabla con todos los números; vos escribís la lectura que va \
+arriba de la tabla: lo que la tabla no dice sola.
 
 Reglas:
 - Español rioplatense, preciso y sin adornos. Ni entusiasmo ni relleno.
-- Primera oración: cuántos planetas se analizaron y con qué filtros.
-- Después, los 5 resultados más relevantes: nombre, score, en qué es raro \
-(las variables que lo empujan) y su estado de calidad. Usá solo los números \
-que están abajo; no agregues ninguno.
-- Si un resultado está marcado como sospechoso o sin error reportado, \
-decilo explícitamente: es la diferencia entre un hallazgo y un dato roto.
-- Si hubo que aflojar filtros, decilo en una oración con los valores.
+- Entre 4 y 7 oraciones, en uno o dos párrafos. Sin listas ni tablas.
+- Primera oración: cuántos planetas se analizaron y con qué filtros. Si \
+hubo que aflojar filtros, decilo con los valores.
+- Después, el patrón: qué variables explican la rareza de los primeros \
+resultados (por ejemplo, si casi todos son raros por densidad), con 2 o 3 \
+planetas de ejemplo, su variable y si es alta o baja (el signo de z). Si \
+alguno tiene valor calculado o sin error reportado, decilo: cambia cuánto \
+confiar en esa rareza.
+- Si hay sospechosos apartados, decí cuántos y el motivo más común: son \
+probables errores de dato, no hallazgos.
 - Cerrá con la recomendación de observación: usá solo la lista de \
-"Recomendados para observar" de abajo, con su TSM y percentil. Si está \
-vacía, decilo. TSM es la métrica de Kempton+2018 para priorizar \
-espectroscopía de transmisión; los que ya tienen observaciones del JWST \
-aprobadas no se recomiendan.
-- Sin tablas.
+"Recomendados para observar", con su TSM y percentil. Si está vacía, \
+decilo. TSM es la métrica de Kempton+2018 para priorizar espectroscopía \
+de transmisión; los que ya tienen observaciones del JWST aprobadas no se \
+recomiendan.
+- Usá solo los números que están abajo; no agregues ninguno.
 
 Contexto del análisis:
 - Planetas analizados: {subset_size} (de {complete_size} con las variables del modelo completas; {total_size} en el catálogo)
 - Filtros aplicados: {filters}
 {relaxed_note}
 
-Resultados (ordenados por score de anomalía dentro del subconjunto):
+Resultados (sin sospechosos, ordenados por score de anomalía dentro del subconjunto):
 {scored}
+
+Sospechosos apartados (los más raros entre ellos, con el motivo):
+{suspects}
 
 Recomendados para observar (raros, no sospechosos, sin observaciones JWST \
 aprobadas, ordenados por TSM):
