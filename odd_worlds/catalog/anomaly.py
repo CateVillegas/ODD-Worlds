@@ -43,6 +43,10 @@ LOG_COLS = ["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens"]
 # Umbral de z-score para considerar una variable "extrema".
 Z_THRESHOLD = 3.0
 
+# Factor de consistencia de la MAD con el desvío estándar de una normal
+# (1 / Φ⁻¹(3/4)).
+MAD_TO_SIGMA = 1.4826
+
 # Validado con test de estabilidad: con 300 el top 20 coincide 19/20
 # con 500. Con 100 todavía se mueven 2 planetas.
 N_ESTIMATORS = 300
@@ -102,7 +106,9 @@ def attribute(df: pd.DataFrame) -> pd.DataFrame:
     zscores = pd.DataFrame(index=df.index)
     for col in FEATURES:
         median = X[col].median()
-        mad = (X[col] - median).abs().median()
+        # 1,4826 convierte la MAD en un estimador del desvío estándar para
+        # datos normales. Sin ese factor, "z > 3" equivalía a ~2σ.
+        mad = MAD_TO_SIGMA * (X[col] - median).abs().median()
         if mad == 0:
             mad = X[col].std()
         zscores[f"z_{col}"] = ((X[col] - median) / mad).abs()
