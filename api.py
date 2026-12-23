@@ -93,18 +93,28 @@ def _analysis(state: dict) -> Analysis | None:
 
 def _population() -> dict:
     """Columnas en vez de filas (pesa la mitad) y 4 cifras significativas:
-    es para un gráfico, no para recalcular nada."""
+    es para un gráfico, no para recalcular nada. Van las variables del
+    modelo y las filtrables, para marcar qué planetas entran en la pregunta.
+    Los vacíos van como null: NaN no es JSON válido."""
     import json
+    import math
 
     from odd_worlds.catalog.anomaly import FEATURES
     from odd_worlds.catalog.fetch import META, complete_catalog
+    from odd_worlds.catalog.filters import NUMERIC
 
     df = complete_catalog()
     meta = json.loads(META.read_text(encoding="utf-8")) if META.exists() else {}
+    cols = list(dict.fromkeys([*FEATURES, *NUMERIC]))
+
+    def num(v):
+        return None if v is None or math.isnan(v) else float(f"{v:.4g}")
+
     return {
         "catalog": {"downloaded_utc": meta.get("downloaded_utc"), "rows": meta.get("rows")},
         "pl_name": df["pl_name"].tolist(),
-        "columns": {c: [float(f"{v:.4g}") for v in df[c]] for c in FEATURES},
+        "discoverymethod": df["discoverymethod"].tolist(),
+        "columns": {c: [num(v) for v in df[c]] for c in cols},
     }
 
 

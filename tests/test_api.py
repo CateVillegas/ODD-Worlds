@@ -104,3 +104,17 @@ def test_poblacion_para_el_grafico(catalog):
     n = len(complete_catalog())
     assert all(len(body["columns"][c]) == n for c in FEATURES)
     assert len(body["pl_name"]) == n
+    # Las columnas filtrables, para marcar en el gráfico qué planetas entran
+    # en la pregunta. Con vacíos (excentricidad): null, no NaN, que no es JSON.
+    from odd_worlds.catalog.filters import NUMERIC
+    assert set(NUMERIC) <= set(body["columns"]) and len(body["discoverymethod"]) == n
+
+
+def test_poblacion_sin_nan(catalog):
+    import json
+
+    catalog.loc[catalog.index[:5], "pl_orbeccen"] = float("nan")
+    r = _client(_Graph()).get("/population")
+    assert r.status_code == 200
+    json.loads(r.text)  # JSON estricto: falla con NaN
+    assert r.json()["columns"]["pl_orbeccen"][:5] == [None] * 5
