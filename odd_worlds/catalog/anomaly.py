@@ -225,6 +225,7 @@ def analyze(df: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
     z_cols = z.columns.tolist()
     df["anomaly_type"] = df.apply(lambda row: top_two_drivers(row, z_cols), axis=1)
     df["mass_source"] = provenance(df)["mass_source"]
+    df["tags"] = context_tags(df)
     X_all = prepare_features(df, features)
     sigma = robust_sigma(prepare_features(reference, features)) if reference is not None else None
     df = pd.concat([df, flag_quality(df, X_all, sigma)], axis=1)
@@ -369,6 +370,50 @@ def provenance(df: pd.DataFrame) -> pd.DataFrame:
         "mass_source": source,
         "radius_calculated": (radius_ref == CALCULATED).fillna(False).astype(bool).to_numpy(),
     }, index=df.index)
+
+
+# ── etiquetas de contexto ────────────────────────────────────
+# El score dice "raro"; estas reglas dicen si ese tipo de rareza ya tiene
+# nombre en la literatura. Son fijas y con fuente: no las decide el modelo
+# ni el LLM. Solo se ponen con valores medidos.
+
+EARTH_PER_JUPITER = 317.83
+
+# Límite de quemado de deuterio, ~13 masas de Júpiter: la línea de trabajo
+# del IAU entre planeta y enana marrón (Spiegel, Burrows & Milsom 2011,
+# ApJ 727, 57). El archivo de la NASA incluye objetos de hasta 30.
+BROWN_DWARF_MASS = 13 * EARTH_PER_JUPITER
+
+# Período ultracorto: menos de un día (Sanchis-Ojeda et al. 2014, ApJ 787, 47).
+USP_PERIOD = 1.0
+
+# Super-puff: masa baja con un radio enorme. Los umbrales varían en la
+# literatura; se usa la definición de trabajo más común (masa < 30 M⊕ y
+# densidad < 0,3 g/cm³), que remite a Lee & Chiang 2016 (ApJ 817, 90).
+SUPERPUFF = {"max_mass": 30.0, "max_density": 0.3}
+
+
+def context_tags(df: pd.DataFrame) -> pd.Series:
+    """Lista de etiquetas por planeta."""
+    prov = provenance(df)
+    mass_any = prov["mass_source"].isin(["medida", "msini"]).to_numpy()
+    both = ((prov["mass_source"] == "medida") & ~prov["radius_calculated"]).to_numpy()
+    # msini es una masa mínima: si ya supera el límite, la real también.
+    bd = mass_any & (df["pl_bmasse"] > BROWN_DWARF_MASS).to_numpy()
+    usp = (df["pl_orbper"] < USP_PERIOD).to_numpy()
+    puff = both & ((df["pl_bmasse"] < SUPERPUFF["max_mass"])
+                   & (df["pl_dens"] < SUPERPUFF["max_density"])).to_numpy()
+    out = []
+    for i in range(len(df)):
+        tags = []
+        if bd[i]:
+            tags.append("masa de enana marrón (> 13 Júpiter)")
+        if usp[i]:
+            tags.append("período ultracorto (< 1 día)")
+        if puff[i]:
+            tags.append("super-puff (densidad < 0,3 g/cm³)")
+        out.append(tags)
+    return pd.Series(out, index=df.index, dtype=object)
 
 
 def _fmt_ecc(e) -> str:

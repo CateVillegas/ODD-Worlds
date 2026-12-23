@@ -129,7 +129,7 @@ def _to_records(df: pd.DataFrame, n: int = TOP_N) -> list[dict]:
     # mostrar en qué es raro el planeta y hacia qué lado.
     cols = ["pl_name", "hostname", "discoverymethod", "disc_year",
             "anomaly_score", "compared_on", "anomaly_type", "quality_status", "quality_flag",
-            "mass_source", "mass_rel_err", *FEATURES,
+            "mass_source", "mass_rel_err", "tags", *FEATURES,
             *[f"z_{f}" for f in FEATURES], "pl_orbeccen", "pl_tsm", "pl_esm", "jwst_obs"]
     cols = [c for c in cols if c in df.columns]
     out = df[cols].astype(object).where(df[cols].notna(), None)
@@ -180,6 +180,8 @@ def _format_scored(results: list[dict], top_n: int = 10) -> str:
         drivers = _format_drivers(row) or row["anomaly_type"]
         lens = row.get("compared_on") or "completo"
         lens_note = "" if lens == "completo" else f", comparado {LENS_TEXT.get(lens, lens)}"
+        tags = row.get("tags") or []
+        lens_note += f", etiquetas: {'; '.join(tags)}" if tags else ""
         lines.append(
             f"{i}. {row['pl_name']} — percentil de rareza={100 * row['anomaly_score']:.1f}{lens_note}, "
             f"tipo={row['anomaly_type']}, variables: {drivers}{flag}\n"
