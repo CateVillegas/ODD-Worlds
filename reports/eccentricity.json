@@ -1,0 +1,113 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "757f39d",
+  "k": 20,
+  "check": {
+    "complete_planets": 5220,
+    "ecc_zero": 3103,
+    "ecc_zero_with_error": 14,
+    "ecc_zero_top_sources": {
+      "Q1_Q17_DR25_KOI_TABLE": 2374,
+      "STASSUN_ET_AL__2017": 74,
+      "POLANSKI_ET_AL__2024": 64,
+      "COLLIER_ET_AL_2026": 63,
+      "WEISS_ET_AL__2024": 55
+    },
+    "ecc_missing_in_5var_population": 516
+  },
+  "models": {
+    "actual": {
+      "n_planets": 5220,
+      "top_ecc_driver": 10,
+      "top_ecc_assumed": 0,
+      "top_ecc_missing": 0,
+      "top_status_ok": 1,
+      "top": [
+        "HD 26161 b",
+        "HD 62364 c",
+        "VHS J125601.92-125723.9 b",
+        "TOI-4504 b",
+        "PZ Tel b",
+        "Kepler-80 f",
+        "HD 128717 b",
+        "HD 457 b",
+        "HIP 21152 b",
+        "KIC 3526061 b",
+        "HIP 39017 b",
+        "TOI-1994 b",
+        "HR 8799 d",
+        "HD 110537 b",
+        "HD 219828 c",
+        "HD 111232 c",
+        "KOI-2513.01",
+        "TOI-6716 b",
+        "HD 153557 d",
+        "Kepler-391 b"
+      ]
+    },
+    "sin_ecc": {
+      "n_planets": 5736,
+      "top_ecc_driver": 0,
+      "top_ecc_assumed": 3,
+      "top_ecc_missing": 5,
+      "top_status_ok": 0,
+      "top": [
+        "Oph 11 b",
+        "KOI-55 b",
+        "HIP 81208 C b",
+        "Kepler-80 f",
+        "KELT-1 b",
+        "K2-223 b",
+        "HD 105618 c",
+        "CFHTWIR-Oph 98 b",
+        "HD 153557 d",
+        "PZ Tel b",
+        "HIP 21152 b",
+        "Kepler-238 b",
+        "HD 62364 c",
+        "Kepler-1087 b",
+        "KOI-55 c",
+        "HD 110537 b",
+        "VHS J125601.92-125723.9 b",
+        "HD 457 b",
+        "GJ 680 b",
+        "HIP 39017 b"
+      ]
+    },
+    "indicador": {
+      "n_planets": 5220,
+      "top_ecc_driver": 10,
+      "top_ecc_assumed": 1,
+      "top_ecc_missing": 0,
+      "top_status_ok": 0,
+      "top": [
+        "HD 26161 b",
+        "HD 62364 c",
+        "TOI-4504 b",
+        "VHS J125601.92-125723.9 b",
+        "PZ Tel b",
+        "HD 457 b",
+        "KELT-1 b",
+        "Kepler-80 f",
+        "TOI-6716 b",
+        "HIP 21152 b",
+        "HIP 39017 b",
+        "TOI-1994 b",
+        "HD 128717 b",
+        "KOI-2513.01",
+        "HD 110537 b",
+        "Kepler-409 b",
+        "K2-223 b",
+        "HR 8799 d",
+        "KIC 3526061 b",
+        "Kepler-391 b"
+      ]
+    }
+  },
+  "overlap": {
+    "actual∩sin_ecc": 9,
+    "actual∩indicador": 17,
+    "sin_ecc∩indicador": 10
+  }
+}
