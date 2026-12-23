@@ -603,6 +603,42 @@ def build_graph(checkpointer=None):
     return g.compile(checkpointer=checkpointer)
 
 
+def build_analysis_graph():
+    """El tramo determinista del grafo, solo: consulta, ciclo de aflojar,
+    score y observabilidad. Mismos nodos y mismas aristas condicionales que
+    en build_graph; lo que falta es lo que necesita un LLM (route,
+    parse_filters, report). Lo usa la interfaz cuando el usuario edita los
+    filtros a mano: con los filtros explícitos no hay nada que interpretar.
+    """
+    g = StateGraph(State)
+    for name, fn in [("query", query), ("relax", relax), ("score", score),
+                     ("observability", observability), ("insufficient", insufficient)]:
+        g.add_node(name, fn)
+    g.set_entry_point("query")
+    g.add_conditional_edges("query", after_query)
+    g.add_edge("relax", "query")
+    g.add_conditional_edges("score", after_score)
+    g.add_edge("observability", END)
+    g.add_edge("insufficient", END)
+    return g.compile()
+
+
+_analysis_graph = build_analysis_graph()
+
+# Lo que un análisis deja en el estado de la conversación. /analyze lo
+# escribe en el thread para que un seguimiento hable del análisis editado.
+ANALYSIS_KEYS = ("filters", "subset_size", "attempts", "relaxed", "results",
+                 "suspects", "recommendations", "comparable")
+
+
+def run_analysis(filters: list[dict]) -> State:
+    """Análisis con filtros explícitos, sin LLM."""
+    conditions = [c.model_dump() for c in FilterSpec(conditions=filters).conditions]
+    initial: State = {"filters": conditions, "attempts": 0, "relaxed": [], "results": [],
+                      "suspects": [], "recommendations": [], "answer": "", "trace": []}
+    return _analysis_graph.invoke(initial)
+
+
 # ── ejecución ────────────────────────────────────────────────
 
 _graph = build_graph()

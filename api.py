@@ -2,9 +2,11 @@
 
     python api.py          # escucha en 127.0.0.1:8000
 
-Dos endpoints:
+Tres endpoints:
   POST /chat        una pregunta. Devuelve el texto y, si ese turno analizó
                     el catálogo, los datos del análisis (para la tabla).
+  POST /analyze     filtros explícitos (los que el usuario editó). Corre el
+                    tramo determinista del grafo: no llama al LLM.
   GET  /population  los planetas con las variables del modelo completas,
                     para dibujar dónde cae cada resultado.
 
@@ -25,6 +27,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
+from odd_worlds.catalog.filters import Condition
 from odd_worlds.paths import DATA, ROOT
 
 # La key de Gemini se lee de .env la primera vez que se llama al modelo.
@@ -51,6 +54,12 @@ class ChatRequest(BaseModel):
         return v.strip()
 
 
+class AnalyzeRequest(BaseModel):
+    # Condition valida columnas y métodos: lo mismo que se le exige al LLM.
+    filters: list[Condition] = Field(default_factory=list, max_length=12)
+    thread_id: str = Field("", max_length=64)
+
+
 class Analysis(BaseModel):
     """Los datos de un análisis. El texto del informe los resume; estos son
     los que la interfaz muestra en la tabla y se pueden exportar."""
@@ -61,6 +70,8 @@ class Analysis(BaseModel):
     results: list[dict[str, Any]]
     suspects: list[dict[str, Any]]
     recommendations: list[dict[str, Any]]
+    # Cuántos planetas se compararon en cada grupo de variables medidas.
+    comparable: dict[str, int] = Field(default_factory=dict)
 
 
 class ChatResponse(BaseModel):
@@ -89,6 +100,7 @@ def _analysis(state: dict) -> Analysis | None:
         results=state.get("results", []) if scored else [],
         suspects=state.get("suspects", []) if scored else [],
         recommendations=state.get("recommendations", []) if scored else [],
+        comparable=state.get("comparable") or {},
     )
 
 
@@ -174,6 +186,27 @@ def create_app(graph=None) -> FastAPI:
             intent=result.get("intent"),
             analysis=_analysis(result),
         )
+
+    @app.post("/analyze", response_model=ChatResponse)
+    def analyze(req: AnalyzeRequest):
+        from odd_worlds.agent.graph import ANALYSIS_KEYS, run_analysis
+        from odd_worlds.catalog.filters import describe
+
+        thread_id = req.thread_id or uuid.uuid4().hex[:12]
+        try:
+            state = run_analysis([c.model_dump() for c in req.filters])
+            # El análisis editado pasa a ser "el último análisis" de la
+            # conversación: un seguimiento tiene que hablar de este.
+            g = holder["graph"]
+            if hasattr(g, "update_state"):
+                values = {k: state[k] for k in ANALYSIS_KEYS if k in state}
+                values["question"] = "filtros editados: " + describe(state["filters"])
+                g.update_state({"configurable": {"thread_id": thread_id}}, values, as_node="report")
+        except Exception:
+            log.exception("error en el análisis directo (thread %s)", thread_id)
+            raise HTTPException(status_code=500, detail="error interno en el análisis")
+        return ChatResponse(answer=state.get("answer", ""), trace=state.get("trace", []),
+                            thread_id=thread_id, intent="analysis", analysis=_analysis(state))
 
     @app.get("/population")
     def population():
