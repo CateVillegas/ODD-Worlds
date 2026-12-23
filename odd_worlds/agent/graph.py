@@ -52,6 +52,7 @@ class State(TypedDict, total=False):
     attempts: int
     relaxed: list[str]
     results: list[dict]
+    filters_failed: bool
     kb_hits: str
     answer: str
     trace: list[str]
@@ -177,12 +178,16 @@ def parse_filters(state: State) -> State:
     )
     try:
         spec = llm.call_structured(prompt, FilterSpec)
-        filters = [c.model_dump() for c in spec.conditions]
     except llm.LLMError:
-        filters = []
+        # No se interpreta "no entendí" como "sin filtros": eso analizaría
+        # el catálogo entero como si el usuario lo hubiera pedido.
+        return {"filters_failed": True,
+                "trace": _step(state, "parse_filters → no se pudo interpretar")}
+    filters = [c.model_dump() for c in spec.conditions]
 
     return {
         "filters": filters,
+        "filters_failed": False,
         "attempts": 0,
         "relaxed": [],
         "results": [],
@@ -334,6 +339,20 @@ def greeting(state: State) -> State:
     }
 
 
+FILTERS_FAILED_MSG = (
+    "No pude traducir tu pregunta a filtros sobre el catálogo. "
+    "Probá nombrando una característica concreta: por ejemplo "
+    "\"planetas gigantes con órbitas muy excéntricas\" o "
+    "\"planetas rocosos alrededor de estrellas frías\"."
+)
+
+
+def cant_filter(state: State) -> State:
+    """El pedido era un análisis pero los filtros no se pudieron interpretar."""
+    return {"answer": FILTERS_FAILED_MSG,
+            "trace": _step(state, "cant_filter → pide reformular")}
+
+
 def ask_user(state: State) -> State:
     """No se entendió la pregunta, pide que reformule."""
     return {
@@ -359,6 +378,10 @@ def after_route(state: State) -> str:
         return "followup"
     else:
         return "ask_user"
+
+
+def after_parse(state: State) -> str:
+    return "cant_filter" if state.get("filters_failed") else "query"
 
 
 def after_query(state: State) -> str:
@@ -387,6 +410,7 @@ def build_graph(checkpointer=None):
     g.add_node("report", report)
     g.add_node("followup", followup)
     g.add_node("ask_user", ask_user)
+    g.add_node("cant_filter", cant_filter)
 
     g.set_entry_point("route")
 
@@ -398,7 +422,7 @@ def build_graph(checkpointer=None):
     g.add_edge("explain", END)
 
     # Camino de análisis: parse_filters → query → (relax|score)
-    g.add_edge("parse_filters", "query")
+    g.add_conditional_edges("parse_filters", after_parse)
     g.add_conditional_edges("query", after_query)
     g.add_edge("relax", "query")  # el ciclo
     g.add_edge("score", "observability")
@@ -409,6 +433,7 @@ def build_graph(checkpointer=None):
     g.add_edge("greeting", END)
     g.add_edge("followup", END)
     g.add_edge("ask_user", END)
+    g.add_edge("cant_filter", END)
 
     return g.compile(checkpointer=checkpointer)
 

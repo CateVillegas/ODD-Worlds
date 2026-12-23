@@ -40,3 +40,19 @@ def test_validacion_rechaza_lo_que_no_tiene_sentido():
     for conds in malos:
         with pytest.raises(ValidationError):
             FilterSpec.model_validate({"conditions": conds})
+
+
+def test_si_no_se_pueden_interpretar_los_filtros_se_pregunta(catalog, fake_llm):
+    # El LLM devuelve algo que no valida: no hay que analizar el catálogo
+    # entero como si el usuario lo hubiera pedido.
+    fake_llm.filters = "No entendí la pregunta"
+    r = build_graph().invoke({"question": "planetas tipo xyz", "trace": []})
+    assert not any(step.startswith(("query", "score", "report")) for step in r["trace"])
+    assert "filtro" in r["answer"].lower()
+
+
+def test_lista_vacia_si_es_todo_el_catalogo_y_se_dice(catalog, fake_llm):
+    fake_llm.filters = '{"conditions": []}'
+    r = build_graph().invoke({"question": "buscame los mas raros", "trace": []})
+    assert r["subset_size"] == len(catalog)
+    assert "ninguno (catálogo completo)" in fake_llm.prompts[-1]
