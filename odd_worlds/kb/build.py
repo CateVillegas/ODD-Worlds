@@ -14,6 +14,7 @@ Dos estrategias de corte distintas, porque hay dos formas de documento:
 
 from __future__ import annotations
 
+import io
 import re
 from odd_worlds.paths import DATA
 
@@ -69,7 +70,10 @@ def download(name: str, url: str) -> str:
     if path.exists():
         return path.read_text(encoding="utf-8")
 
-    html = requests.get(url, timeout=60, headers={"User-Agent": "odd-worlds/0.1"}).text
+    resp = requests.get(url, timeout=60, headers={"User-Agent": "odd-worlds/0.2"})
+    # Sin esto, una página de error (403, 404) se extraía y quedaba en la KB.
+    resp.raise_for_status()
+    html = resp.text
     # output_format="markdown" incluye los encabezados, que necesitamos para cortar por sección.
     text = trafilatura.extract(html, output_format="markdown") or ""
     if not text.strip():
@@ -144,11 +148,28 @@ def chunk_prose(text: str, source: str, url: str, count_tokens=None,
 # 3. Corte de columnas: un fragmento por columna
 # ─────────────────────────────────────────────────────────────
 
+def download_columns(url: str) -> str:
+    """El HTML de la documentación de columnas, cacheado en raw/columns.html.
+
+    Antes se leía directo de la URL en cada construcción: no quedaba copia
+    de lo que entró a la KB y reconstruirla exigía internet.
+    """
+    RAW.mkdir(parents=True, exist_ok=True)
+    path = RAW / "columns.html"
+    if path.exists():
+        return path.read_text(encoding="utf-8")
+    resp = requests.get(url, timeout=60, headers={"User-Agent": "odd-worlds/0.2"})
+    resp.raise_for_status()
+    path.write_text(resp.text, encoding="utf-8")
+    print(f"  bajada la documentación de columnas → {path}")
+    return resp.text
+
+
 def chunk_columns(url: str) -> list[dict]:
     """Cada definición de columna ya es una unidad completa y corta.
     Cortarla por tamaño sería romperla. Un fragmento por fila de la tabla.
     """
-    tables = pd.read_html(url)
+    tables = pd.read_html(io.StringIO(download_columns(url)))
     # Nos quedamos con la tabla más larga, que es la de definiciones.
     table = max(tables, key=len)
     table.columns = [str(c).strip().lower() for c in table.columns]

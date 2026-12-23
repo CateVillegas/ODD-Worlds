@@ -21,3 +21,32 @@ def test_los_fragmentos_se_solapan():
     texto = "# S\n\n" + " ".join(f"w{i}" for i in range(200))
     a, b = build.chunk_prose(texto, "d", "u", count_tokens=_words, max_tokens=60)[:2]
     assert set(a["text"].split()[-5:]) & set(b["text"].split())
+
+
+class _Resp:
+    def __init__(self, status, text):
+        self.status_code, self.text = status, text
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+
+def test_descarga_con_error_http_no_se_guarda(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "RAW", tmp_path)
+    monkeypatch.setattr(build.requests, "get", lambda *a, **k: _Resp(404, "<html>Not found</html>"))
+    import pytest
+    with pytest.raises(RuntimeError):
+        build.download("x", "https://science.nasa.gov/x")
+    assert not (tmp_path / "x.md").exists()
+
+
+def test_tabla_de_columnas_se_cachea_en_raw(tmp_path, monkeypatch):
+    html = ("<table><tr><th>Column</th><th>Description</th></tr>"
+            "<tr><td>pl_rade</td><td>Planet radius in Earth radii</td></tr></table>")
+    llamadas = []
+    monkeypatch.setattr(build, "RAW", tmp_path)
+    monkeypatch.setattr(build.requests, "get", lambda *a, **k: llamadas.append(1) or _Resp(200, html))
+    build.chunk_columns(build.COLUMNS_SOURCE)
+    build.chunk_columns(build.COLUMNS_SOURCE)
+    assert len(llamadas) == 1 and (tmp_path / "columns.html").exists()
