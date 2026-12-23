@@ -53,7 +53,8 @@ def test_excentricidad_fuera_del_modelo(catalog, monkeypatch):
 
 def analyze_head(df):
     from odd_worlds.catalog.anomaly import analyze
-    out = analyze(df.head(60), n_estimators=50)
+    # 60 planetas: debajo del piso de comparables del grafo; acá solo importa el formato.
+    out = analyze(df.head(60), n_estimators=50, min_comparables=10)
     out.loc[out.index[0], "pl_orbeccen"] = float("nan")
     return out
 

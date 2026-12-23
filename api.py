@@ -79,7 +79,8 @@ def _analysis(state: dict) -> Analysis | None:
     trace = state.get("trace", [])
     if not any(step.startswith("query") for step in trace):
         return None
-    scored = any(step.startswith("score") for step in trace)
+    # "score" puede correr y no encontrar comparables: puntuó si siguió a observability.
+    scored = any(step.startswith("observability") for step in trace)
     return Analysis(
         status="scored" if scored else "insufficient",
         filters=state.get("filters", []),

@@ -56,6 +56,7 @@ class State(TypedDict, total=False):
     relaxed: list[str]
     results: list[dict]
     suspects: list[dict]
+    comparable: dict
     recommendations: list[dict]
     filters_failed: bool
     kb_hits: str
@@ -119,10 +120,16 @@ def _to_records(df: pd.DataFrame, n: int = TOP_N) -> list[dict]:
     # eclipse, imagen directa, curva de fase).
     present = [c for c in JWST_COLS if c in df.columns]
     df["jwst_obs"] = df[present].fillna(0).sum(axis=1).astype(int) if present else 0
+    # Precisión de la masa: decide si el planeta está listo para proponerlo
+    # (ver observability). Solo tiene sentido si la masa se midió.
+    if "pl_bmasseerr1" in df.columns:
+        err = (df["pl_bmasseerr1"].abs() + df["pl_bmasseerr2"].abs()) / 2
+        df["mass_rel_err"] = (err / df["pl_bmasse"]).where(df.get("mass_source", "medida") == "medida")
     # Los z por variable viajan con cada resultado: la interfaz los usa para
     # mostrar en qué es raro el planeta y hacia qué lado.
     cols = ["pl_name", "hostname", "discoverymethod", "disc_year",
-            "anomaly_score", "anomaly_type", "quality_status", "quality_flag", *FEATURES,
+            "anomaly_score", "compared_on", "anomaly_type", "quality_status", "quality_flag",
+            "mass_source", "mass_rel_err", *FEATURES,
             *[f"z_{f}" for f in FEATURES], "pl_orbeccen", "pl_tsm", "pl_esm", "jwst_obs"]
     cols = [c for c in cols if c in df.columns]
     out = df[cols].astype(object).where(df[cols].notna(), None)
@@ -139,7 +146,9 @@ def _format_recommendations(recs: list[dict]) -> str:
                 "sin observaciones JWST aprobadas).")
     return "\n".join(
         f"{i}. {r['pl_name']} — TSM={_fmt(r['pl_tsm'])} (percentil {r['tsm_percentile']:.0f} del catálogo), "
-        f"estado: {r['quality_status']}"
+        f"estado: {r['quality_status']}, "
+        + ("masa medida: listo para proponer" if r.get("mass_ready")
+           else "falta medir la masa con precisión (<50%) antes de proponerlo")
         for i, r in enumerate(recs, 1)
     )
 
@@ -158,6 +167,10 @@ def _format_suspects(suspects: list[dict]) -> str:
                      for i, r in enumerate(suspects, 1))
 
 
+LENS_TEXT = {"sin_masa": "sin masa ni densidad (masa calculada por el archivo)",
+             "sin_radio": "sin radio ni densidad (radio calculado por el archivo)"}
+
+
 def _format_scored(results: list[dict], top_n: int = 10) -> str:
     """Formatea los resultados del scoring para el prompt de reporte."""
     lines = []
@@ -165,8 +178,10 @@ def _format_scored(results: list[dict], top_n: int = 10) -> str:
         status = row.get("quality_status", "ok")
         flag = f" [{status}: {row['quality_flag']}]" if status != "ok" else " [ok]"
         drivers = _format_drivers(row) or row["anomaly_type"]
+        lens = row.get("compared_on") or "completo"
+        lens_note = "" if lens == "completo" else f", comparado {LENS_TEXT.get(lens, lens)}"
         lines.append(
-            f"{i}. {row['pl_name']} — score={row['anomaly_score']:.3f}, "
+            f"{i}. {row['pl_name']} — percentil de rareza={100 * row['anomaly_score']:.1f}{lens_note}, "
             f"tipo={row['anomaly_type']}, variables: {drivers}{flag}\n"
             f"   P={row['pl_orbper']:.1f}d R={row['pl_rade']:.1f}Re "
             f"M={row['pl_bmasse']:.1f}Me ρ={row['pl_dens']:.2f} "
@@ -301,7 +316,15 @@ def score(state: State) -> State:
     full = catalog.complete_catalog()
     df = apply_filters(full, state.get("filters", []))
     # La rareza se mide dentro de la pregunta; la calidad, contra el catálogo.
-    scored = analyze(df, reference=full)
+    # Cada planeta se compara solo en lo que se midió (anomaly.LENSES); el
+    # que no tiene al menos MIN_SUBSET comparables no se puntúa.
+    scored = analyze(df, reference=full, min_comparables=MIN_SUBSET)
+    comparable = {k: int(v) for k, v in scored["compared_on"].value_counts().items()}
+    comparable["sin_comparables"] = int(scored["anomaly_score"].isna().sum())
+    scored = scored[scored["anomaly_score"].notna()]
+    if scored.empty:
+        return {"results": [], "suspects": [], "comparable": comparable,
+                "trace": _step(state, "score → ningún grupo de 100 comparables")}
 
     # Un dato roto (densidad imposible, error enorme) es lo más "raro" que
     # hay: compartiendo ranking ocupaba los primeros lugares (16 de 20 entre
@@ -313,12 +336,24 @@ def score(state: State) -> State:
     n_combo = (clean.head(10)["anomaly_type"] == "combinación").sum()
     return {"results": _to_records(clean),
             "suspects": _to_records(suspects, MAX_SUSPECTS),
+            "comparable": comparable,
             "trace": _step(state, f"score → top 10: {n_flagged} no-ok, {n_combo} combinación; "
-                                  f"{len(suspects)} sospechosos aparte")}
+                                  f"{len(suspects)} sospechosos aparte; comparados: {comparable}")}
 
 
 # Cuántos candidatos a observar se recomiendan.
 MAX_RECOMMENDATIONS = 5
+
+# Batalha et al. 2019 (ApJL 885, L25): con la masa conocida a peor que ~50%,
+# la incertidumbre de la masa domina lo que se puede inferir de la atmósfera
+# (~20% para un análisis detallado). Es el criterio para "listo para proponer";
+# por debajo, el siguiente paso es medir la masa, no pedir el JWST.
+MASS_PRECISION_READY = 0.5
+
+
+def _mass_ready(r: dict) -> bool:
+    err = r.get("mass_rel_err")
+    return r.get("mass_source", "medida") == "medida" and err is not None and err <= MASS_PRECISION_READY
 
 
 def observability(state: State) -> State:
@@ -329,7 +364,8 @@ def observability(state: State) -> State:
       - no tienen observaciones del JWST ya aprobadas,
       - tienen TSM (Kempton+2018), que es la métrica con la que la
         comunidad prioriza objetivos para espectroscopía de transmisión.
-    Se ordenan por TSM. No se usan umbrales propios de "observable": se
+    Primero los que tienen la masa medida (MASS_PRECISION_READY), después
+    los que necesitan medirla; dentro de cada grupo, por TSM. No se usan umbrales propios de "observable": se
     informa el percentil de TSM dentro del catálogo y el informe lo dice.
     """
     tsm_all = catalog.complete_catalog()["pl_tsm"].dropna().to_numpy()
@@ -339,8 +375,10 @@ def observability(state: State) -> State:
             continue
         pct = 100 * float((tsm_all <= r["pl_tsm"]).mean()) if len(tsm_all) else 0.0
         recs.append({"pl_name": r["pl_name"], "pl_tsm": r["pl_tsm"], "tsm_percentile": pct,
-                     "quality_status": r.get("quality_status", "ok")})
-    recs = sorted(recs, key=lambda r: r["pl_tsm"], reverse=True)[:MAX_RECOMMENDATIONS]
+                     "quality_status": r.get("quality_status", "ok"),
+                     "mass_ready": _mass_ready(r), "mass_rel_err": r.get("mass_rel_err")})
+    # Primero los listos para proponer; dentro de cada grupo, por TSM.
+    recs = sorted(recs, key=lambda r: (r["mass_ready"], r["pl_tsm"]), reverse=True)[:MAX_RECOMMENDATIONS]
     observed = sum(r.get("jwst_obs", 0) > 0 for r in state.get("results", []))
     return {"recommendations": recs,
             "trace": _step(state, f"observability → {len(recs)} recomendados, "
@@ -441,11 +479,17 @@ def insufficient(state: State) -> State:
     """
     n, total = state.get("subset_size", 0), len(catalog.complete_catalog())
     relaxed = state.get("relaxed", [])
-    lines = [
-        f"Con esos filtros quedan {n} planetas (de {total} con las variables del modelo completas). "
-        f"Con menos de {MIN_SUBSET} el score de rareza no es confiable, así que no los puntué.",
-        f"Filtros finales: {describe(state.get('filters', []))}.",
-    ]
+    if n >= MIN_SUBSET:
+        # Alcanzaban en total, pero no comparables entre sí: a unos les falta
+        # la masa medida y a otros el radio.
+        first = (f"Con esos filtros quedan {n} planetas, pero no hay {MIN_SUBSET} comparables "
+                 f"en las mismas variables medidas (a unos el archivo les calculó la masa y a "
+                 f"otros el radio), así que no los puntué.")
+    else:
+        first = (f"Con esos filtros quedan {n} planetas (de {total} con las variables del modelo "
+                 f"completas). Con menos de {MIN_SUBSET} comparables el score de rareza no es "
+                 f"confiable, así que no los puntué.")
+    lines = [first, f"Filtros finales: {describe(state.get('filters', []))}."]
     if relaxed:
         lines.append("Intenté aflojar: " + "; ".join(relaxed) + ".")
     lines.append("Probá con una condición menos o con rangos más amplios.")
@@ -505,6 +549,11 @@ def after_query(state: State) -> str:
     return "insufficient"
 
 
+def after_score(state: State) -> str:
+    """Puede haber 100 planetas y ningún grupo de 100 comparables."""
+    return "observability" if state.get("results") or state.get("suspects") else "insufficient"
+
+
 # ── construcción del grafo ───────────────────────────────────
 
 def build_graph(checkpointer=None):
@@ -538,7 +587,7 @@ def build_graph(checkpointer=None):
     g.add_conditional_edges("parse_filters", after_parse)
     g.add_conditional_edges("query", after_query)
     g.add_edge("relax", "query")  # el ciclo
-    g.add_edge("score", "observability")
+    g.add_conditional_edges("score", after_score)
     g.add_edge("observability", "report")
     g.add_edge("report", END)
 

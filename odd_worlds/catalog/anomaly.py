@@ -134,43 +134,116 @@ def attribute(X: pd.DataFrame) -> pd.DataFrame:
     return zscores
 
 
+# Cada planeta se compara solo en las variables que se midieron. A la mitad
+# del catálogo el archivo le completó la masa o el radio con una relación
+# masa-radio; con esos valores adentro, el modelo aprendía "lo normal" de
+# una fórmula y cambiaba qué planetas medidos parecían raros
+# (reports/measured_only.md). En orden de preferencia: cada planeta usa la
+# primera comparación para la que tiene todo medido y que reúne suficientes
+# planetas comparables.
+LENSES = {
+    "completo": FEATURES,
+    # masa calculada: la densidad también, porque sale de la masa
+    "sin_masa": ["pl_orbper", "pl_rade", "pl_eqt"],
+    # radio calculado (velocidad radial, imagen directa): ídem densidad
+    "sin_radio": ["pl_orbper", "pl_bmasse", "pl_eqt"],
+}
+
+# Mismo piso que el grafo (reports/min_subset.md): por debajo de 100
+# planetas el tope del ranking depende demasiado de cuáles tocaron.
+MIN_COMPARABLES = 100
+
+
+def eligibility(df: pd.DataFrame) -> pd.DataFrame:
+    """Qué planetas tienen medidas las variables de cada comparación."""
+    prov = provenance(df)
+    radius = ~prov["radius_calculated"]
+    return pd.DataFrame({
+        "completo": (prov["mass_source"] == "medida") & radius,
+        "sin_masa": radius,
+        # msini es una masa mínima, pero es una medición, no una fórmula
+        "sin_radio": prov["mass_source"].isin(["medida", "msini"]),
+    }, index=df.index)
+
+
+def _percentile(raw: np.ndarray) -> np.ndarray:
+    """Fracción de los comparables que son menos raros. Los scores de dos
+    modelos distintos no se pueden comparar entre sí; los percentiles sí
+    dicen lo mismo en los dos: "más raro que el 99% de sus comparables"."""
+    order = raw.argsort().argsort()
+    return (order + 1) / len(raw)
+
+
 def analyze(df: pd.DataFrame, n_estimators: int = N_ESTIMATORS,
             random_state: int = 42, features: list[str] | None = None,
-            reference: pd.DataFrame | None = None) -> pd.DataFrame:
+            reference: pd.DataFrame | None = None,
+            min_comparables: int = MIN_COMPARABLES) -> pd.DataFrame:
     """El pipeline completo sobre un subconjunto, en un solo lugar.
 
-    Lo usan el grafo, el CLI y los experimentos: antes cada uno repetía los
-    pasos y la atribución terminó calculándose en otra escala que el score.
-    Devuelve una copia ordenada de más a menos raro.
+    Lo usan el grafo, el CLI y los experimentos. Devuelve una copia ordenada
+    de más a menos raro, con:
+      anomaly_score  percentil de rareza entre sus comparables (0 a 1);
+                     NaN si no hubo suficientes comparables
+      compared_on    en qué comparación se puntuó (LENSES)
+      z_<variable>   atribución; NaN en las variables que no se midieron
 
+    features: si se pasa, un solo modelo con esas variables y sin mirar
+    procedencia (lo usan los experimentos que comparan conjuntos de variables).
     reference: la población contra la que se juzga si un error de medición
     es grande (el catálogo completo, en el grafo). La rareza es relativa a
     la pregunta; la calidad de una medición no. Sin reference se usa df.
     """
     df = df.copy()
-    X = prepare_features(df, features)
-    df["anomaly_score"] = score_anomalies(X, n_estimators, random_state)
-    z = attribute(X)
+    if features is not None:
+        lenses = {"completo": features}
+        elig = pd.DataFrame({"completo": True}, index=df.index)
+    else:
+        lenses, elig = LENSES, eligibility(df)
+
+    score = pd.Series(np.nan, index=df.index)
+    compared = pd.Series(None, index=df.index, dtype=object)
+    z = pd.DataFrame(np.nan, index=df.index, columns=[f"z_{f}" for f in FEATURES])
+    for lens, feats in lenses.items():
+        pool = elig[lens].to_numpy()
+        todo = pool & compared.isna().to_numpy()
+        if pool.sum() < min_comparables or not todo.any():
+            continue
+        # Se entrena con TODOS los que tienen medidas estas variables (también
+        # los que ya se puntuaron en una comparación más completa): son
+        # comparables legítimos en estas variables.
+        X = prepare_features(df[pool], feats)
+        pct = pd.Series(_percentile(score_anomalies(X, n_estimators, random_state)), index=X.index)
+        zl = attribute(X)
+        idx = df.index[todo]
+        score[idx] = pct[idx]
+        compared[idx] = lens
+        z.loc[idx, zl.columns] = zl.loc[idx].to_numpy()
+
+    df["anomaly_score"] = score
+    df["compared_on"] = compared
     df = pd.concat([df, z], axis=1)
     z_cols = z.columns.tolist()
     df["anomaly_type"] = df.apply(lambda row: top_two_drivers(row, z_cols), axis=1)
+    df["mass_source"] = provenance(df)["mass_source"]
+    X_all = prepare_features(df, features)
     sigma = robust_sigma(prepare_features(reference, features)) if reference is not None else None
-    df = pd.concat([df, flag_quality(df, X, sigma)], axis=1)
-    return df.sort_values("anomaly_score", ascending=False)
+    df = pd.concat([df, flag_quality(df, X_all, sigma)], axis=1)
+    return df.sort_values("anomaly_score", ascending=False, na_position="last")
 
 
 def top_two_drivers(row: pd.Series, z_cols: list[str]) -> str:
-    """Las dos variables con mayor desvío absoluto.
+    """Las dos variables con mayor desvío absoluto, entre las que se usaron.
 
     Si ninguna supera el umbral, la rareza está en la combinación
     de parámetros — el caso más interesante.
     """
-    sorted_z = sorted(z_cols, key=lambda c: abs(row[c]), reverse=True)
-    max_z = abs(row[sorted_z[0]])
-    if max_z < Z_THRESHOLD:
+    used = [c for c in z_cols if pd.notna(row[c])]
+    if not used:
+        return "sin comparables"
+    sorted_z = sorted(used, key=lambda c: abs(row[c]), reverse=True)
+    if abs(row[sorted_z[0]]) < Z_THRESHOLD:
         return "combinación"
-    top = [c.replace("z_", "") for c in sorted_z[:2]]
-    return ", ".join(top)
+    return ", ".join(c.replace("z_", "") for c in sorted_z[:2])
 
 
 # Una incertidumbre de medición mayor que media dispersión de la población
@@ -202,7 +275,8 @@ def flag_quality(df: pd.DataFrame, X: pd.DataFrame, sigma: pd.Series | None = No
     - "sospechoso": confirmación cuestionada (pl_controv_flag), densidad
       físicamente imposible, o incertidumbre mayor que media dispersión.
     - "valor calculado": la masa o el radio los completó el archivo con una
-      relación masa-radio; no son dos mediciones independientes.
+      relación masa-radio. El score no los usa (LENSES), pero el planeta se
+      comparó en menos variables y, para observarlo, falta medir esa masa.
     - "sin error reportado": alguna variable no trae incertidumbre. Antes
       contaba como limpio porque NaN > umbral da False.
     - "ok": medido, con errores reportados y razonables.
@@ -220,20 +294,29 @@ def flag_quality(df: pd.DataFrame, X: pd.DataFrame, sigma: pd.Series | None = No
         for i in np.flatnonzero(np.asarray(mask)):
             lists[i].append(text)
 
+    # Un valor que puso una fórmula no se juzga como medición: no entra al
+    # modelo (LENSES), así que ni su error ni su ausencia de error dicen nada
+    # de cuánto confiar en el score. La densidad sale de masa y radio.
+    prov = provenance(df)
+    mass_calc = (prov["mass_source"] == "calculada").to_numpy()
+    rad_calc = prov["radius_calculated"].to_numpy()
+    unused = {"pl_bmasse": mass_calc, "pl_rade": rad_calc, "pl_dens": mass_calc | rad_calc}
+    calculated = pd.Series(mass_calc | rad_calc, index=df.index)
+
     if "pl_controv_flag" in df.columns:
         add(suspect, df["pl_controv_flag"] == 1, "confirmación cuestionada")
     lo, hi = DENSITY_RANGE
-    add(suspect, (df["pl_dens"] > hi) | (df["pl_dens"] < lo), "densidad físicamente imposible")
+    bad_dens = ((df["pl_dens"] > hi) | (df["pl_dens"] < lo)).to_numpy() & ~unused["pl_dens"]
+    add(suspect, bad_dens, "densidad físicamente imposible")
     for col in X.columns:  # las variables que ve el modelo
+        used = ~unused.get(col, np.zeros(len(df), bool))
         if f"{col}err1" not in df.columns:
-            add(missing, np.ones(len(df), bool), col)
+            add(missing, used, col)
             continue
         e = _model_space_error(df, col)
-        add(missing, e.isna(), col)
-        add(suspect, e > UNCERTAINTY_FRACTION * sigma[col], f"incertidumbre alta en {col}")
-
-    prov = provenance(df)
-    calculated = (prov["mass_source"] == "calculada") | prov["radius_calculated"]
+        add(missing, e.isna().to_numpy() & used, col)
+        add(suspect, (e > UNCERTAINTY_FRACTION * sigma[col]).to_numpy() & used,
+            f"incertidumbre alta en {col}")
 
     status, notes = [], []
     for i in range(len(df)):
@@ -242,8 +325,10 @@ def flag_quality(df: pd.DataFrame, X: pd.DataFrame, sigma: pd.Series | None = No
             notes.append("; ".join(suspect[i]))
         elif calculated.iloc[i]:
             status.append("valor calculado")
-            what = "masa" if prov["mass_source"].iloc[i] == "calculada" else "radio"
-            notes.append(f"{what} calculada por el archivo (relación masa-radio)")
+            if mass_calc[i]:
+                notes.append("masa calculada por el archivo: se compara sin masa ni densidad")
+            else:
+                notes.append("radio calculado por el archivo: se compara sin radio ni densidad")
         elif missing[i]:
             status.append("sin error reportado")
             notes.append("sin error en " + ", ".join(missing[i]))
@@ -273,14 +358,16 @@ def provenance(df: pd.DataFrame) -> pd.DataFrame:
     """
     mass_ref = df.get("pl_bmasse_ref", pd.Series(index=df.index, dtype="string"))
     prov = df.get("pl_bmassprov", pd.Series(index=df.index, dtype="string"))
-    calc = (mass_ref == CALCULATED) | (prov == "M-R relationship")
+    # Sin dato de procedencia se asume medido. fillna(False): con columnas de
+    # tipo string, comparar contra un vacío da NA y no False.
+    calc = ((mass_ref == CALCULATED) | (prov == "M-R relationship")).fillna(False).astype(bool)
     source = pd.Series("medida", index=df.index)
-    source[prov == "Msini"] = "msini"
+    source[(prov == "Msini").fillna(False).astype(bool)] = "msini"
     source[calc] = "calculada"
     radius_ref = df.get("pl_rade_ref", pd.Series(index=df.index, dtype="string"))
     return pd.DataFrame({
         "mass_source": source,
-        "radius_calculated": (radius_ref == CALCULATED).to_numpy(),
+        "radius_calculated": (radius_ref == CALCULATED).fillna(False).astype(bool).to_numpy(),
     }, index=df.index)
 
 

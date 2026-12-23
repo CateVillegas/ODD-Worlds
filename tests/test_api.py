@@ -58,7 +58,8 @@ class _StateGraph:
 
 def test_analisis_devuelve_datos_estructurados():
     state = {"answer": "informe", "intent": "analysis",
-             "trace": ["route → analysis (conf=0.90)", "query → 120 planetas", "score → 120 puntuados"],
+             "trace": ["route → analysis (conf=0.90)", "query → 120 planetas", "score → 120 puntuados",
+                       "observability → 1 recomendados"],
              "filters": [{"column": "pl_rade", "low": None, "high": 1.6, "equals": None}],
              "subset_size": 120, "relaxed": ["pl_rade: 1.6 → 1.9"],
              "results": [_RESULT],
