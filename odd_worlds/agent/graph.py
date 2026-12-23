@@ -48,6 +48,7 @@ class State(TypedDict, total=False):
     attempts: int
     relaxed: list[str]
     results: list[dict]
+    recommendations: list[dict]
     filters_failed: bool
     kb_hits: str
     kb_sources: list[str]
@@ -100,14 +101,36 @@ def _step(state: State, msg: str) -> list[str]:
     return state.get("trace", []) + [msg]
 
 
+JWST_COLS = ["pl_nobs_jwst_tran", "pl_nobs_jwst_e", "pl_nobs_jwst_di", "pl_nobs_jwst_pc"]
+
+
 def _to_records(df: pd.DataFrame) -> list[dict]:
     """Top N como lista de dicts con tipos nativos (serializable)."""
+    df = df.head(TOP_N).copy()
+    # Observaciones del JWST ya aprobadas, de cualquier tipo (tránsito,
+    # eclipse, imagen directa, curva de fase).
+    present = [c for c in JWST_COLS if c in df.columns]
+    df["jwst_obs"] = df[present].fillna(0).sum(axis=1).astype(int) if present else 0
     cols = ["pl_name", "anomaly_score", "anomaly_type", "quality_status", "quality_flag", *FEATURES,
-            "pl_orbeccen",
-            "pl_tsm", "pl_esm"]
+            "pl_orbeccen", "pl_tsm", "pl_esm", "jwst_obs"]
     cols = [c for c in cols if c in df.columns]
     out = df.head(TOP_N)[cols].astype(object).where(df.head(TOP_N)[cols].notna(), None)
     return out.to_dict(orient="records")
+
+
+def _fmt(v, digits: int = 1) -> str:
+    return "s/d" if v is None or pd.isna(v) else f"{v:.{digits}f}"
+
+
+def _format_recommendations(recs: list[dict]) -> str:
+    if not recs:
+        return ("Ninguno del top cumple las tres condiciones (no sospechoso, con TSM, "
+                "sin observaciones JWST aprobadas).")
+    return "\n".join(
+        f"{i}. {r['pl_name']} — TSM={_fmt(r['pl_tsm'])} (percentil {r['tsm_percentile']:.0f} del catálogo), "
+        f"estado: {r['quality_status']}"
+        for i, r in enumerate(recs, 1)
+    )
 
 
 def _format_scored(results: list[dict], top_n: int = 10) -> str:
@@ -121,7 +144,9 @@ def _format_scored(results: list[dict], top_n: int = 10) -> str:
             f"drivers={row['anomaly_type']}{flag}\n"
             f"   P={row['pl_orbper']:.1f}d R={row['pl_rade']:.1f}Re "
             f"M={row['pl_bmasse']:.1f}Me ρ={row['pl_dens']:.2f} "
-            f"Teq={row['pl_eqt']:.0f}K e={_fmt_ecc(row.get('pl_orbeccen'))}"
+            f"Teq={row['pl_eqt']:.0f}K e={_fmt_ecc(row.get('pl_orbeccen'))}\n"
+            f"   TSM={_fmt(row.get('pl_tsm'))} ESM={_fmt(row.get('pl_esm'))} "
+            f"observaciones JWST aprobadas={row.get('jwst_obs', 0)}"
         )
     return "\n".join(lines)
 
@@ -210,6 +235,7 @@ def parse_filters(state: State) -> State:
         "attempts": 0,
         "relaxed": [],
         "results": [],
+        "recommendations": [],
         "trace": _step(state, f"parse_filters → {describe(filters)}"),
     }
 
@@ -248,15 +274,34 @@ def score(state: State) -> State:
             "trace": _step(state, f"score → top 10: {n_flagged} no-ok, {n_combo} combinación")}
 
 
-def observability(state: State) -> State:
-    """Agrega info de observabilidad al reporte.
+# Cuántos candidatos a observar se recomiendan.
+MAX_RECOMMENDATIONS = 5
 
-    TSM y ESM ya están en el catálogo (no las calculamos nosotros).
-    Por ahora las incluimos en el scored si están disponibles.
+
+def observability(state: State) -> State:
+    """Raro no alcanza: tiene que poder mirarse y no estar ya mirado.
+
+    De los resultados más raros se recomiendan los que:
+      - no son sospechosos (un dato roto no merece tiempo de telescopio),
+      - no tienen observaciones del JWST ya aprobadas,
+      - tienen TSM (Kempton+2018), que es la métrica con la que la
+        comunidad prioriza objetivos para espectroscopía de transmisión.
+    Se ordenan por TSM. No se usan umbrales propios de "observable": se
+    informa el percentil de TSM dentro del catálogo y el informe lo dice.
     """
-    top = state.get("results", [])[:10]
-    n_with_tsm = sum(r.get("pl_tsm") is not None for r in top)
-    return {"trace": _step(state, f"observability → {n_with_tsm}/10 del top con TSM")}
+    tsm_all = catalog.complete_catalog()["pl_tsm"].dropna().to_numpy()
+    recs = []
+    for r in state.get("results", []):
+        if r.get("quality_status") == "sospechoso" or r.get("jwst_obs", 0) > 0 or r.get("pl_tsm") is None:
+            continue
+        pct = 100 * float((tsm_all <= r["pl_tsm"]).mean()) if len(tsm_all) else 0.0
+        recs.append({"pl_name": r["pl_name"], "pl_tsm": r["pl_tsm"], "tsm_percentile": pct,
+                     "quality_status": r.get("quality_status", "ok")})
+    recs = sorted(recs, key=lambda r: r["pl_tsm"], reverse=True)[:MAX_RECOMMENDATIONS]
+    observed = sum(r.get("jwst_obs", 0) > 0 for r in state.get("results", []))
+    return {"recommendations": recs,
+            "trace": _step(state, f"observability → {len(recs)} recomendados, "
+                                  f"{observed} del top ya con JWST")}
 
 
 def report(state: State) -> State:
@@ -278,6 +323,7 @@ def report(state: State) -> State:
         filters=filters_str,
         relaxed_note=relaxed_note,
         scored=_format_scored(scored),
+        recommendations=_format_recommendations(state.get("recommendations", [])),
     )
     answer = _call_llm(prompt)
 

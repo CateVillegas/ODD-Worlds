@@ -95,6 +95,11 @@ que están abajo; no agregues ninguno.
 - Si un resultado está marcado como sospechoso o sin error reportado, \
 decilo explícitamente: es la diferencia entre un hallazgo y un dato roto.
 - Si hubo que aflojar filtros, decilo en una oración con los valores.
+- Cerrá con la recomendación de observación: usá solo la lista de \
+"Recomendados para observar" de abajo, con su TSM y percentil. Si está \
+vacía, decilo. TSM es la métrica de Kempton+2018 para priorizar \
+espectroscopía de transmisión; los que ya tienen observaciones del JWST \
+aprobadas no se recomiendan.
 - Sin tablas.
 
 Contexto del análisis:
@@ -104,6 +109,10 @@ Contexto del análisis:
 
 Resultados (ordenados por score de anomalía dentro del subconjunto):
 {scored}
+
+Recomendados para observar (raros, no sospechosos, sin observaciones JWST \
+aprobadas, ordenados por TSM):
+{recommendations}
 
 Pregunta original del usuario:
 {question}

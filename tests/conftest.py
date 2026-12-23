@@ -33,6 +33,9 @@ def make_catalog(n: int = 400, seed: int = 0) -> pd.DataFrame:
         "st_teff": rng.normal(5500, 800, n),
         "st_rad": 1.0, "st_mass": 1.0, "sy_vmag": 10.0, "sy_kmag": 9.0,
     })
+    for kind in ("tran", "e", "di", "pc"):
+        df[f"pl_nobs_jwst_{kind}"] = 0
+    df.loc[10:19, "pl_nobs_jwst_tran"] = 2   # algunos ya observados por JWST
     # Unos pocos por imagen directa: sirve para filtros categóricos raros.
     df.loc[: 4, "discoverymethod"] = "Imaging"
     for col in ["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens", "pl_eqt", "pl_orbeccen"]:
