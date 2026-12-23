@@ -1,12 +1,16 @@
-# ORBIT — exoplanetas raros que todavía nadie pidió mirar
+# Odd Worlds — exoplanetas raros que todavía nadie pidió mirar
 
 Una herramienta que responde **en español y en lenguaje natural** cuáles de los exoplanetas confirmados son **estadísticamente anómalos**, **en qué** son anómalos y **cuáles de esos conviene observar**.
 
-> "¿Qué planetas rocosos son raros?" → filtra el catálogo, puntúa con Isolation Forest, explica qué variable empuja a cada planeta fuera de la distribución, marca los datos dudosos y recomienda los observables que el JWST todavía no tiene en agenda.
+![Análisis de planetas rocosos: lectura, recomendados, tabla de los 20 más raros y ficha del planeta elegido con su gráfico frente a la población](docs/img/analisis.png)
 
-**Para quién:** alguien que arma una propuesta de observación. El tiempo de telescopio es el recurso escaso, y hoy ese triage se hace bajando un CSV y abriendo un notebook.
+*"¿Qué planetas rocosos son raros y se podrían observar?": lo que entendió, una lectura corta, los recomendados para observar, los 20 más raros con en qué lo son y si el dato es confiable, y la ficha del elegido frente a la población. Captura de la app con datos reales.*
 
-**Lo que no es:** un chatbot de astronomía. **El modelo de lenguaje no aporta ni un dato.** Interpreta la pregunta y redacta; los números salen del catálogo de la NASA y de código determinista.
+**Para quién:** quien arma una propuesta de observación de atmósferas de exoplanetas. El tiempo de telescopio es el recurso escaso: en el ciclo 5 del JWST se aprobaron 254 de 2855 propuestas ([STScI](https://www.stsci.edu/contents/newsletters/2026-volume-43-issue-01/jwst-cycle-5-proposal-selection)). Hoy elegir objetivos raros se hace bajando un CSV y abriendo un notebook.
+
+**Qué tiene de distinto:** las herramientas de priorización publicadas ordenan por TSM dentro de cada tipo de planeta: responden "¿cuál es el mejor objetivo de un tipo conocido?". Esta responde **"¿cuál es raro, y por lo tanto tiene una pregunta científica propia, y todavía nadie lo pidió?"**, y dice cuánto confiar en esa rareza.
+
+**Lo que no es:** un chatbot de astronomía. **El modelo de lenguaje no aporta ni un dato.** Interpreta la pregunta y redacta; los números salen del catálogo de la NASA y de código determinista. La interfaz es una mesa de trabajo: se pide en lenguaje natural, y el resultado es una tabla que se puede ordenar, comparar y exportar.
 
 ---
 
@@ -15,7 +19,7 @@ Una herramienta que responde **en español y en lenguaje natural** cuáles de lo
 1. **"Raro" se calcula, no se opina.** Isolation Forest sobre período, radio, masa, densidad y temperatura de equilibrio.
 2. **Se dice en qué es raro.** Atribución por variable (z-score robusto en la misma escala que ve el modelo).
 3. **Raro no alcanza.** Se ordena por TSM, la métrica de espectroscopía de [Kempton et al. 2018](https://arxiv.org/abs/1805.03671) que ya trae el catálogo, y se descartan los planetas con observaciones del JWST ya aprobadas.
-4. **Anomalía real ≠ mala medición.** Cada planeta lleva un estado de calidad: `sospechoso`, `valor calculado`, `sin error reportado` u `ok`. Se marca, no se descarta en silencio.
+4. **Anomalía real ≠ mala medición.** Cada planeta lleva un estado de calidad: `sospechoso`, `valor calculado`, `sin error reportado` u `ok`. Los sospechosos van en una lista aparte, visible y con su motivo: no se descartan en silencio, pero tampoco ocupan el lugar de los planetas interesantes.
 
 ---
 
@@ -43,6 +47,13 @@ flowchart TD
 - **Base de conocimiento:** para quien no sabe qué preguntar. Búsqueda híbrida (BM25 + embeddings multilingües locales, fusionados con Reciprocal Rank Fusion) sobre páginas de la NASA, la documentación de columnas del archivo y [`rareza.md`](data/kb/raw/rareza.md), un documento propio con fuentes. Las respuestas terminan con dos preguntas que el sistema sí puede analizar.
 - **Conversaciones persistidas** en SQLite con el checkpointer de LangGraph: se puede preguntar por los resultados del análisis anterior.
 - **Si Gemini falla**, el análisis igual muestra los números con una plantilla.
+- **La API devuelve datos, no solo texto:** el turno que analiza trae los 20 resultados con su atribución, los sospechosos y las recomendaciones. La interfaz los muestra como tabla y el texto del modelo queda como lectura de esa tabla.
+
+### La interfaz
+
+Dirección visual "Catálogo": la página de datos de una revista científica, porque el usuario lee papers todos los días y porque casi toda interfaz de astronomía es oscura con estrellas. Hay tres maquetas comparadas con los mismos datos reales en [`docs/diseno/`](docs/diseno/README.md) y las reglas del sistema de diseño en [`frontend/DESIGN.md`](frontend/DESIGN.md).
+
+![Pantalla de inicio: qué hace, qué se puede pedir y cómo leer los resultados](docs/img/inicio.png)
 
 ---
 
@@ -53,6 +64,8 @@ Detalle completo en la [bitácora](BITACORA.md). Cada número de esta sección s
 **La excentricidad se sacó del modelo.** En el catálogo, la mayoría de las excentricidades son exactamente 0, casi todas sin error y en su mayoría de una tabla de Kepler que asume órbitas circulares: una convención, no una medición. Con esa variable adentro, era la que más empujaba a la mitad del top 20, porque los planetas con excentricidad medida parecían raros frente a una población de ceros asumidos. → [`reports/eccentricity.md`](reports/eccentricity.md)
 
 **Gran parte de las masas y radios del catálogo no son mediciones.** El archivo completa valores faltantes con una relación masa-radio, y entre los planetas que usa el modelo es la mayoría. Una "rareza" en el plano masa-radio puede ser de la fórmula y no del planeta. Por eso `valor calculado` es un estado de calidad propio. → [`reports/catalog_profile.md`](reports/catalog_profile.md)
+
+**La calidad no depende de la pregunta; la rareza sí.** Si "error grande" se mide contra la dispersión de cada pregunta, entre los rocosos (donde el radio varía poco) casi cualquier error parece grande: 599 de 1125 quedaban sospechosos. Medido contra el catálogo completo, 73. Y aun así los datos rotos son lo más raro que hay: por eso van aparte. → [`reports/quality_by_query.md`](reports/quality_by_query.md)
 
 **500 árboles, con un criterio fijado de antemano:** la menor cantidad cuyo peor caso entre 10 semillas comparte al menos 18 del top 20 con una referencia de 5000 árboles. → [`reports/stability.md`](reports/stability.md)
 
@@ -126,6 +139,7 @@ python -m experiments.stability         # cantidad de árboles
 python -m experiments.eccentricity      # con y sin excentricidad
 python -m experiments.min_subset        # tamaño mínimo del subconjunto (tarda)
 python -m experiments.retrieval         # calidad de la búsqueda
+python -m experiments.quality_by_query  # sospechosos según la pregunta
 ```
 
 Evaluación de punta a punta (sí gasta crédito de Gemini, por eso pide `--yes`):
@@ -144,6 +158,8 @@ python -m evals.evaluator --yes        # corre los casos y escribe reports/evals
 - **"Recomendado" todavía no exige un mínimo de TSM.** Hoy se ordena por TSM; el paso siguiente son los umbrales por tamaño de planeta de Kempton+2018.
 - **Las órbitas excéntricas genuinas quedan fuera del score.** Modelarlas solo entre planetas con excentricidad medida es el paso siguiente.
 - **Evaluación end-to-end pendiente:** el evaluador está listo; faltan los casos.
+- **Mucha rareza es de masas calculadas.** Entre los rocosos, la mayoría de los más raros lo son por la relación masa-radio, y casi todos esos tienen la masa calculada con una fórmula. La interfaz lo marca; el experimento pendiente compara el ranking con y sin esos planetas.
+- **No está validado con usuarios.** Que el hueco exista para quien escribe propuestas es una hipótesis; el paso siguiente es mostrárselo a 3 a 5 personas y mirar qué hacen con la tabla.
 
 ### Fuera de alcance, a propósito
 
@@ -158,11 +174,12 @@ odd_worlds/
   catalog/   fetch.py (descarga y snapshot) · anomaly.py (modelo, atribución, calidad) · filters.py
   kb/        build.py (descarga y chunking) · search.py (búsqueda híbrida)
   agent/     graph.py (grafo) · prompts.py · llm.py (Gemini)
-api.py       FastAPI: POST /chat
-frontend/    Next.js
+api.py       FastAPI: POST /chat, GET /population
+frontend/    Next.js (DESIGN.md: sistema de diseño)
+docs/        maquetas de diseño y capturas
 experiments/ scripts que generan reports/
 evals/       evaluador end-to-end y consultas etiquetadas de recuperación
 tests/       pytest
 ```
 
-**Stack:** Python 3.12 · LangGraph · Gemini (google-genai) · scikit-learn · sentence-transformers (`paraphrase-multilingual-MiniLM-L12-v2`, local) · rank-bm25 · pandas · FastAPI · Next.js.
+**Stack:** Python 3.12 · LangGraph · Gemini (google-genai) · scikit-learn · sentence-transformers (`paraphrase-multilingual-MiniLM-L12-v2`, local) · rank-bm25 · pandas · FastAPI · Next.js (sin librería de componentes).

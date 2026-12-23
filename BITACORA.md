@@ -14,7 +14,7 @@ Técnico pero explicado simple: para estudiar antes de la entrevista y como base
 
 ---
 
-## Qué es ORBIT
+## Qué es Odd Worlds
 
 **El problema.** Hay más de 6.000 exoplanetas confirmados. Quien arma una propuesta de observación (pedir tiempo de telescopio) necesita encontrar los que son estadísticamente raros *y* que además se pueden observar. Hoy eso se hace bajando un CSV y abriendo un notebook.
 
@@ -277,7 +277,29 @@ Next.js (puerto 3000) + FastAPI (puerto 8000).
 
 **Por qué la API devuelve datos y no solo texto** (diciembre): un análisis son 20 planetas con score, atribución, calidad, TSM y JWST. En prosa no se pueden ordenar, comparar ni exportar, y el usuario de esta herramienta necesita una lista corta que pueda llevar a su propuesta. El texto del informe queda como lectura; la tabla es el resultado. Ver "Repensar el producto". La v1 tenía también `GET /dataset`, que devolvía 500 siempre (NaN no es JSON válido) y el frontend no usaba: se eliminó.
 
-Bug corregido en el frontend: "Reintentar" recortaba desde el último mensaje del asistente, que tras un error es la respuesta válida del turno anterior: la borraba. La lógica está en `frontend/lib/chat-retry.mjs`, con tests sobre el runner nativo de Node.
+Bug corregido en el frontend v1: "Reintentar" recortaba desde el último mensaje del asistente, que tras un error es la respuesta válida del turno anterior: la borraba. En el rediseño el bug no puede volver por construcción: cada pregunta es un **turno** con su propio estado (cargando, respondido, falló), y reintentar rehace solo el turno que falló (`frontend/lib/turns.mjs`, con test).
+
+### El rediseño (diciembre)
+
+De un chat genérico (nebulosas violetas, estrellas, historial que se perdía al recargar) a una mesa de trabajo con la dirección visual "Catálogo". El proceso: problemas ordenados por impacto, tres direcciones con maquetas que usan los mismos datos reales, elección justificada (`docs/diseno/README.md`), y reglas del sistema de diseño en `frontend/DESIGN.md`.
+
+Qué hay en pantalla y por qué:
+- **Estado vacío que enseña.** Qué hace, tres cosas que se pueden pedir (analizar, entender, repreguntar) con ejemplos que funcionan y cómo leer los resultados. Cada ejemplo de análisis deja más de 100 planetas con el catálogo actual: una sugerencia que termina en "datos insuficientes" sería un mal primer contacto.
+- **"Entendí".** Los filtros traducidos al castellano, cuántos planetas se analizaron y cuántos se apartaron. Es lo primero porque si el sistema entendió mal, todo lo demás sobra.
+- **La lectura.** El texto del informe, corto: el patrón, las advertencias y la recomendación.
+- **Para observar y la tabla.** Rareza, en qué es raro con flecha y σ, estado del dato (con forma de marcador, no solo color), TSM, JWST.
+- **La ficha.** La atribución como barras divergentes (bermellón arriba de lo típico, azul abajo) y un gráfico del planeta frente a la población. Los ejes son las dos variables que más lo empujan, así la figura muestra justamente en qué es raro. La población de la pregunta en tinta y el resto del catálogo tenue: responde "¿raro respecto de qué?".
+- **Exportar CSV.** La lista que el usuario se lleva a la propuesta.
+- **`?q=...`** en la URL hace esa pregunta al entrar: un análisis se puede compartir como link.
+
+Lo que mostró el gráfico apenas estuvo hecho: en masa contra radio, los planetas con masa calculada caen sobre una **curva perfecta**, la fórmula. Es la explicación visual de por qué "valor calculado" importa.
+
+Decisiones técnicas del front:
+- **Sin librería de componentes.** Se sacaron shadcn, base-ui, lucide y compañía: el diseño son filetes y tipografía, y todo el estilo está en un solo CSS con tokens.
+- **La lógica pura en `.mjs` con tests de Node** (formatos argentinos, filtros en castellano, qué planetas entran en la pregunta, el CSV con comillas escapadas, reintentar). El navegador no hace falta para testearla.
+- **El gráfico dibuja la población como un `<path>` por capa**, no 5.700 círculos: mismo dibujo, mucho menos DOM.
+- **Tipos verificados en el build.** La config tenía `ignoreBuildErrors: true`, que escondía errores; se sacó.
+- **Fuentes con `next/font`:** se descargan al compilar y se sirven desde el propio servidor, sin pedidos a Google en uso.
 
 ---
 
@@ -314,7 +336,7 @@ Había dos interfaces: la primera, en Gradio (`app.py`), y la de Next.js. Manten
 | Fragmentos de la KB sin delimitar | `<fragmento_externo>` | `tests/test_injection.py` |
 | Respuestas cortadas por el razonamiento del modelo | razonamiento mínimo; cortada = error | `tests/test_llm.py` |
 | `/dataset` roto, excepciones al cliente, API en `0.0.0.0` | eliminado / log / `127.0.0.1` | `tests/test_api.py` |
-| "Reintentar" borraba la respuesta anterior | `retryFrom` | `frontend/lib/chat-retry.test.mjs` |
+| "Reintentar" borraba la respuesta anterior | turnos con estado propio | `frontend/lib/turns.test.mjs` |
 
 Línea de base de la v1 congelada en `reports/baseline_v1.json` (top 20 y fecha del catálogo de entonces, para comparar).
 
@@ -326,3 +348,6 @@ Línea de base de la v1 congelada en `reports/baseline_v1.json` (top 20 y fecha 
 - [ ] Experimento: ranking con todos los planetas vs solo los medidos (con controles al azar del mismo tamaño).
 - [ ] Umbrales de TSM por tamaño de Kempton+2018 para que "recomendado" exija un mínimo de observabilidad.
 - [ ] Modelar la excentricidad solo entre los planetas que la tienen medida.
+- [ ] Mostrarle la herramienta a 3 a 5 personas que escriban propuestas y mirar qué hacen con la tabla.
+- [ ] Que las dos preguntas sugeridas al final de una explicación se puedan clickear.
+- [ ] Marcar en la tabla los planetas descubiertos por imagen directa: entre los gigantes calientes dominan el top por sus períodos enormes, y eso habla más del método que del planeta.
