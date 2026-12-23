@@ -167,6 +167,16 @@ Se reporta el más grave:
 
 Sobre el catálogo completo (`reports/catalog_profile.md`): valor calculado 3944, ok 1102, sin error reportado 389, sospechoso 301.
 
+### La calidad no depende de la consulta (corrección de diciembre)
+
+Al preparar las maquetas del rediseño con datos reales apareció esto: para "planetas rocosos", 19 de los 20 primeros eran "sospechosos". La causa: el criterio de incertidumbre alta compara el error con la dispersión de la población, y esa dispersión se medía **dentro del subconjunto de la pregunta**. Entre los rocosos el radio varía poco, así que casi cualquier error parecía enorme. El mismo planeta cambiaba de estado según lo que se preguntara.
+
+Ahora la dispersión de referencia es la del catálogo completo: el estado es una propiedad de la medición, no de la pregunta. La rareza sí sigue midiéndose dentro del subconjunto, porque "raro entre los rocosos" es justamente la pregunta.
+
+`reports/quality_by_query.md`: entre los rocosos, los sospechosos bajan de 599 a 73 (de 1125); entre los de tránsito, de 596 a 254. Test: `test_la_calidad_no_depende_de_la_pregunta`.
+
+Lo que **no** cambia: aun así, 16 del top 20 de los rocosos siguen siendo sospechosos. Tiene lógica: un dato roto (una densidad imposible) es, por definición, lo más "raro" del catálogo. Eso lo resuelve la sección siguiente.
+
 ### La rareza depende de la consulta
 
 El grafo corre Isolation Forest sobre el subconjunto filtrado de cada pregunta: un planeta puede ser normal entre todos y rarísimo entre los terrestres. Consecuencia que hay que saber decir: los scores no son comparables entre consultas (están normalizados dentro de cada subconjunto).

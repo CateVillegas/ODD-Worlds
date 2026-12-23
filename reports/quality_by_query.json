@@ -1,0 +1,52 @@
+{
+  "catalog_downloaded_utc": "2026-12-23T17:13:02+00:00",
+  "catalog_rows": 6488,
+  "code_commit": "c1b6187",
+  "rows": [
+    {
+      "pregunta": "todos",
+      "filtro": "ninguno (catálogo completo)",
+      "planetas": 5736,
+      "sospechosos_subconjunto": 301,
+      "sospechosos_catalogo": 301,
+      "top20_sospechosos_subconjunto": 6,
+      "top20_sospechosos_catalogo": 6
+    },
+    {
+      "pregunta": "rocosos",
+      "filtro": "pl_rade ≤ 1.6",
+      "planetas": 1125,
+      "sospechosos_subconjunto": 599,
+      "sospechosos_catalogo": 73,
+      "top20_sospechosos_subconjunto": 19,
+      "top20_sospechosos_catalogo": 16
+    },
+    {
+      "pregunta": "gigantes",
+      "filtro": "pl_rade ≥ 6",
+      "planetas": 1805,
+      "sospechosos_subconjunto": 351,
+      "sospechosos_catalogo": 81,
+      "top20_sospechosos_subconjunto": 7,
+      "top20_sospechosos_catalogo": 5
+    },
+    {
+      "pregunta": "tránsito",
+      "filtro": "discoverymethod = Transit",
+      "planetas": 4539,
+      "sospechosos_subconjunto": 596,
+      "sospechosos_catalogo": 254,
+      "top20_sospechosos_subconjunto": 5,
+      "top20_sospechosos_catalogo": 5
+    },
+    {
+      "pregunta": "velocidad radial",
+      "filtro": "discoverymethod = Radial Velocity",
+      "planetas": 1129,
+      "sospechosos_subconjunto": 42,
+      "sospechosos_catalogo": 39,
+      "top20_sospechosos_subconjunto": 1,
+      "top20_sospechosos_catalogo": 1
+    }
+  ]
+}
