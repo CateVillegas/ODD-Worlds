@@ -42,10 +42,27 @@ who why will with you your
 
 
 def tokenize(text: str) -> list[str]:
-    """Tokenizador para BM25: minúsculas, sin palabras vacías, y los guiones
-    bajos se conservan para que `pl_orbeccen` quede como un token entero.
+    """Tokenizador para BM25: minúsculas, sin palabras vacías. Guiones bajos
+    y guiones internos se conservan para que `pl_orbeccen` o `TRAPPIST-1`
+    queden como un token entero.
     """
-    return [t for t in re.findall(r"[a-zA-Z_áéíóúüñ0-9]+", text.lower()) if t not in STOPWORDS]
+    tokens = re.findall(r"[a-z0-9áéíóúüñ_]+(?:-[a-z0-9]+)*", text.lower())
+    return [t for t in tokens if t not in STOPWORDS]
+
+
+def lexical_terms(query: str) -> list[str]:
+    """Los términos de la consulta que BM25 puede aprovechar.
+
+    El usuario pregunta en español y el corpus está casi todo en inglés:
+    las palabras comunes no se comparten entre idiomas, y BM25 con ellas
+    solo coincidía con el único documento en español (medido en
+    experiments/retrieval.py: la fusión con BM25 completo rendía menos que
+    la búsqueda semántica sola). Lo que sí es igual en los dos idiomas son
+    los identificadores: nombres de columna (pl_orbeccen) y nombres con
+    números (TRAPPIST-1, Kepler-16, HD 189733). Para eso existe BM25 acá;
+    el resto lo resuelve la búsqueda semántica.
+    """
+    return [t for t in tokenize(query) if "_" in t or any(c.isdigit() for c in t)]
 
 
 RRF_K = 60  # valor estándar del paper original (Cormack et al., 2009)
@@ -94,11 +111,11 @@ def search(query: str, k: int = 5, kind: str | None = None) -> pd.DataFrame:
     """
     chunks, vectors, bm25, model = load()
 
-    # ── señal 1: palabras clave ────────────────────────────────
-    # BM25 da un puntaje por documento según qué tan raras y frecuentes son
-    # las palabras compartidas. Es el mismo principio de rareza que usás en
-    # el modelo de anomalías: lo poco frecuente pesa más.
-    bm25_scores = bm25.get_scores(tokenize(query))
+    # ── señal 1: términos exactos ──────────────────────────────
+    # BM25 da un puntaje por documento según qué tan raros y frecuentes son
+    # los términos compartidos; solo con identificadores (ver lexical_terms).
+    terms = lexical_terms(query)
+    bm25_scores = bm25.get_scores(terms) if terms else np.zeros(len(chunks))
 
     # ── señal 2: significado ───────────────────────────────────
     # Convierte la pregunta en un vector y lo compara contra todos.

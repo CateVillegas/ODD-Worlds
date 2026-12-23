@@ -45,3 +45,13 @@ def test_resultados_sin_secciones_repetidas(monkeypatch):
     _fake_kb(monkeypatch, ["A", "A", "A", "B", "C", "D", "E", "F"])
     hits = search.search("algo", k=5)
     assert list(hits["section"]) == ["A", "B", "C", "D", "E"]
+
+
+def test_bm25_solo_usa_terminos_que_no_dependen_del_idioma():
+    # Usuario en español, corpus en inglés: las palabras comunes no se
+    # comparten entre idiomas y BM25 solo metía ruido. Identificadores,
+    # nombres con números y columnas sí son iguales en los dos idiomas.
+    q = "¿qué es pl_orbeccen y cómo es TRAPPIST-1 comparado con Kepler-16?"
+    assert search.lexical_terms(q) == ["pl_orbeccen", "trappist-1", "kepler-16"]
+    assert search.lexical_terms("planetas que se achicharran") == []
+    assert "trappist-1" in search.tokenize("Explore TRAPPIST-1 system")
