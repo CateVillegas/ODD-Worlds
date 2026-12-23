@@ -1,6 +1,6 @@
 """Baja el catálogo de exoplanetas del NASA Exoplanet Archive.
 
-    python fetch_data.py
+    python -m odd_worlds.catalog.fetch
 
 Deja un CSV en data/cache/pscomppars.csv con una fila por planeta.
 Se usa la tabla PSCompPars, que trae el mejor valor disponible de cada
@@ -12,13 +12,15 @@ actualización, borralo a mano y corré de nuevo.
 
 from __future__ import annotations
 
-from pathlib import Path
+from functools import lru_cache
 
 import pandas as pd
 import requests
 
-CACHE = Path("data/cache")
-OUT = CACHE / "pscomppars.csv"
+from odd_worlds.paths import DATA
+
+CACHE = DATA / "cache"
+CATALOG = CACHE / "pscomppars.csv"
 
 TAP_URL = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 
@@ -64,12 +66,31 @@ COLUMNS = [
 QUERY = f"SELECT {','.join(COLUMNS)} FROM pscomppars"
 
 
-def fetch():
+@lru_cache(maxsize=1)
+def load_catalog() -> pd.DataFrame:
+    """El catálogo en memoria, leído una sola vez por proceso.
+
+    Antes cada nodo del grafo volvía a leer el CSV (hasta ~8 veces por
+    pregunta). Quien lo use no debe modificarlo: filtrar devuelve copias.
+    """
+    if not CATALOG.exists():
+        raise FileNotFoundError(f"falta {CATALOG}: corré python -m odd_worlds.catalog.fetch")
+    return pd.read_csv(CATALOG)
+
+
+def complete_catalog() -> pd.DataFrame:
+    """Solo los planetas con las variables del modelo completas."""
+    from odd_worlds.catalog.anomaly import FEATURES
+
+    return load_catalog().dropna(subset=FEATURES)
+
+
+def download():
     CACHE.mkdir(parents=True, exist_ok=True)
 
-    if OUT.exists():
-        df = pd.read_csv(OUT)
-        print(f"cache encontrado: {len(df)} planetas en {OUT}")
+    if CATALOG.exists():
+        df = pd.read_csv(CATALOG)
+        print(f"cache encontrado: {len(df)} planetas en {CATALOG}")
         return df
 
     print("bajando catálogo del NASA Exoplanet Archive…")
@@ -81,8 +102,8 @@ def fetch():
     )
     resp.raise_for_status()
 
-    OUT.write_text(resp.text, encoding="utf-8")
-    df = pd.read_csv(OUT)
+    CATALOG.write_text(resp.text, encoding="utf-8")
+    df = pd.read_csv(CATALOG)
 
     print(f"descargado: {len(df)} planetas")
     print(f"\ncobertura de las 6 variables del modelo:")
@@ -97,4 +118,4 @@ def fetch():
 
 
 if __name__ == "__main__":
-    fetch()
+    download()

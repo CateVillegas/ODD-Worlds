@@ -23,7 +23,7 @@ from odd_worlds.catalog.anomaly import (
     FEATURES, LOG_COLS, Z_THRESHOLD,
     prepare_features, score_anomalies, attribute, top_two_drivers, flag_quality,
 )
-from odd_worlds.catalog.fetch import fetch
+from odd_worlds.catalog import fetch as catalog
 from odd_worlds.kb.search import search as kb_search
 from odd_worlds.agent import llm
 from odd_worlds.agent.prompts import ROUTER, EXPLAIN, REPORT
@@ -194,8 +194,7 @@ Pregunta: {state["question"]}
 
 def query(state: State) -> State:
     """Filtra el catálogo según los filtros parseados."""
-    df = fetch()
-    df = df.dropna(subset=FEATURES)
+    df = catalog.complete_catalog()
     total = len(df)
 
     filters = state.get("filters", {})
@@ -232,7 +231,7 @@ def relax(state: State) -> State:
     attempts = state.get("attempts", 0) + 1
     relaxed = list(state.get("relaxed", []))
 
-    df_full = fetch().dropna(subset=FEATURES)
+    df_full = catalog.complete_catalog()
 
     # Buscar cuál filtro descarta más planetas
     most_restrictive = None
@@ -322,7 +321,7 @@ def observability(state: State) -> State:
 def report(state: State) -> State:
     """Redacta el informe de análisis con el LLM."""
     scored = state["scored"]
-    total_df = fetch()
+    total_df = catalog.load_catalog()
     relaxed = state.get("relaxed", [])
     relaxed_note = ""
     if relaxed:

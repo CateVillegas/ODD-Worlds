@@ -17,13 +17,13 @@ from __future__ import annotations
 import re
 import sys
 from functools import lru_cache
-from pathlib import Path
+from odd_worlds.paths import DATA
 
 import numpy as np
 import pandas as pd
 from rank_bm25 import BM25Okapi
 
-KB = Path("data/kb")
+KB = DATA / "kb"
 EMBED_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 

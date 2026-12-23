@@ -7,7 +7,7 @@ import sqlite3
 import traceback
 import uuid
 from datetime import datetime
-from pathlib import Path
+from odd_worlds.paths import DATA
 
 import gradio as gr
 import pandas as pd
@@ -22,10 +22,11 @@ from odd_worlds.agent.graph import build_graph
 
 print("cargando modelo de embeddings...", flush=True)
 from odd_worlds.kb.search import load as _preload_kb
+from odd_worlds.catalog.fetch import load_catalog
 _preload_kb()
 print("listo", flush=True)
 
-DB_PATH = Path("data/conversations.db")
+DB_PATH = DATA / "conversations.db"
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 _conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
@@ -36,7 +37,7 @@ _threads: dict[str, dict] = {}
 
 # ── Dataset ──
 
-_catalog = pd.read_csv("data/cache/pscomppars.csv", comment="#")
+_catalog = load_catalog()
 
 _SHOW_COLS = {
     "pl_name": "Planeta",

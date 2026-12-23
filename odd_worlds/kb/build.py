@@ -16,7 +16,7 @@ Dos estrategias de corte distintas, porque hay dos formas de documento:
 from __future__ import annotations
 
 import re
-from pathlib import Path
+from odd_worlds.paths import DATA
 
 import numpy as np
 import pandas as pd
@@ -24,7 +24,7 @@ import requests
 import trafilatura
 from sentence_transformers import SentenceTransformer
 
-KB = Path("data/kb")
+KB = DATA / "kb"
 RAW = KB / "raw"
 
 # El modelo de embeddings. 384 dimensiones, corre local y sin internet.

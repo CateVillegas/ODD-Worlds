@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import uuid
-from pathlib import Path
+from odd_worlds.paths import DATA
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -17,6 +17,7 @@ load_dotenv()
 import odd_worlds.agent.graph as graph_module
 from odd_worlds.agent.graph import build_graph
 from odd_worlds.kb.search import load as preload_kb
+from odd_worlds.catalog.fetch import load_catalog
 
 
 print("cargando modelo de embeddings...", flush=True)
@@ -26,14 +27,14 @@ print("listo", flush=True)
 import pandas as pd
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-DB_PATH = Path("data/conversations.db")
+DB_PATH = DATA / "conversations.db"
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 _conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
 _saver = SqliteSaver(conn=_conn)
 _graph = build_graph(checkpointer=_saver)
 
-_catalog = pd.read_csv("data/cache/pscomppars.csv", comment="#")
+_catalog = load_catalog()
 
 _SHOW_COLS = {
     "pl_name": "name",

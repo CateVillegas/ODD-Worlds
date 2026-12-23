@@ -27,14 +27,13 @@ Dos decisiones clave que hay que poder defender:
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
 
-CACHE = Path("data/cache")
-CATALOG = CACHE / "pscomppars.csv"
+from odd_worlds.paths import DATA
+
+CATALOG = DATA / "cache" / "pscomppars.csv"
 
 # Las 6 variables del modelo, en el mismo orden que en rareza.md.
 FEATURES = ["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens", "pl_eqt", "pl_orbeccen"]
