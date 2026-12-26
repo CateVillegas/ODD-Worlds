@@ -316,22 +316,26 @@ Qué mostraron: entre los gigantes, la mayoría del top tiene masa de enana marr
 
 ### Estado
 
-`question`, `intent`, `confidence`, `filters`, `filters_failed`, `subset_size`, `attempts`, `relaxed`, `results`, `suspects`, `recommendations`, `comparable` (cuántos se compararon en cada grupo de variables), `kb_hits`, `kb_sources`, `answer`, `trace`.
+`question`, `intent`, `confidence`, `filters`, `filters_failed`, `subset_size`, `attempts`, `relaxed`, `results`, `suspects`, `n_suspects` (todos los apartados; `suspects` guarda los 10 más raros), `recommendations`, `comparable` (cuántos se compararon en cada grupo de variables), `explore` y `listing` (la última búsqueda), `last_kind` (si lo último fue un análisis o una búsqueda: de eso habla un seguimiento), `history` (la memoria), `kb_hits`, `kb_sources`, `answer`, `trace`.
 
 Todo se persiste con el checkpointer de SQLite, así que **solo valores serializables**. En la v1 el estado guardaba DataFrames: con el checkpointer, todo análisis fallaba con `Type is not msgpack serializable: DataFrame`, así que desde la web nunca funcionaron ni el análisis ni el followup. Ahora `results` es el top 20 como lista de dicts y el subconjunto se recalcula desde los filtros cuando hace falta.
 
 ### Nodos
 
-- **route**: clasifica con salida estructurada (`RouterOutput`). Confianza < 0.5 o respuesta inválida → `ask_user`. La confianza que reporta un LLM sobre sí mismo no es una probabilidad calibrada: el umbral es una heurística para que el modelo tenga una salida explícita cuando duda.
+- **route**: clasifica con salida estructurada (`RouterOutput`) en `greeting`, `knowledge`, `explore`, `analysis`, `followup`, `off_topic` o `ask_user`. El prompt escribe el dominio: exoplanetas, el catálogo, cómo se miden y lo que calcula la herramienta. Confianza < 0.5 o respuesta inválida → `ask_user`. La confianza que reporta un LLM sobre sí mismo no es una probabilidad calibrada: el umbral es una heurística para que el modelo tenga una salida explícita cuando duda.
 - **kb_search → explain**: fragmentos delimitados como `<fragmento_externo>`; fuentes agregadas por el código.
 - **parse_filters**: salida estructurada (`FilterSpec`): cada condición es un intervalo `[low, high]` o una igualdad (`discoverymethod`). Pydantic valida columna, tipo y coherencia. Si no se puede interpretar → `cant_filter` (antes analizaba el catálogo entero sin avisar).
 - **query**: puro pandas.
 - **relax**: afloja la condición que es el cuello de botella (la que más planetas agrega si se saca, dado el resto) **10 percentiles del catálogo** por límite. Percentiles y no porcentaje porque las columnas tienen escalas muy distintas. Anota "antes → después". Las igualdades no se aflojan.
 - **score**: `analyze()`, el pipeline único de features, score, atribución, etiquetas y calidad, comparando cada planeta solo en lo medido. Si ningún grupo reúne 100 comparables, va a `insufficient` (`after_score`).
 - **observability**: del top, recomienda los no sospechosos, sin observaciones JWST aprobadas y con TSM. Primero los de masa medida (Batalha et al. 2019), después por TSM con su percentil en el catálogo.
-- **report**: la **lectura** que va arriba de la tabla (4 a 7 oraciones): qué se analizó, qué patrón explica la rareza (con el signo de cada variable), cuántos sospechosos quedaron aparte y la recomendación. Antes listaba los 5 primeros con todos sus números; desde que la interfaz muestra la tabla, repetirlos en prosa era ruido. Si Gemini falla, cae a una plantilla con los números.
+- **report**: la **lectura** que va arriba de la tabla (3 o 4 oraciones): primero responde (cuál es el más raro y en qué), después el patrón, qué haría y, solo si los hay, cuántos sospechosos se apartaron. Recibe cuántos del top ya mira el JWST y material de la KB para explicar. Antes listaba los 5 primeros con todos sus números; desde que la interfaz muestra la tabla, repetirlos en prosa era ruido. Si Gemini falla, cae a una plantilla con los números.
+- **parse_query → explore → explore_report**: buscar en el catálogo sin hablar de rareza ("los más fríos", "cuántos hay alrededor de enanas rojas"). El modelo traduce a filtros, orden y cantidad (`ExploreSpec`); la consulta es pandas sobre el catálogo entero; la lectura recibe la lista y la definición de la columna ordenada. Sin resultados → `no_matches`, plantilla.
 - **insufficient**: < 100 planetas y no queda nada que aflojar. Plantilla, sin LLM.
-- **followup**, **greeting**, **ask_user**, **cant_filter**.
+- **followup**: responde sobre el último análisis o la última búsqueda, sin recalcular.
+- **greeting** y **off_topic**: plantillas. El saludo usa el tamaño real del catálogo; fuera de tema se rechaza sin redactar.
+- **ask_user**, **cant_filter**.
+- Todos los nodos pasan por `remembered`, que anota en `history` la pregunta y la respuesta resumida.
 
 ### El ciclo
 
@@ -427,6 +431,38 @@ Decisiones técnicas del front:
 
 **Tercera vuelta: distinguirse.** "La historia" funcionó; el resto seguía pareciendo una de las miles de páginas hechas con IA. Lo que delataba eso era la receta: degradados violeta a rosa en botones y títulos, tarjetas de vidrio, chips en forma de píldora, una nube de partículas violetas en una caja y un logo de sticker. Se llevó a toda la app el lenguaje que hizo funcionar la historia: arte real a pantalla completa (K2-138 en la portada, Kepler-16b, los Pilares y los planetas de TRAPPIST-1 en las páginas, todos de NASA/JPL o ESA/Webb con crédito), serif de alto contraste para los títulos, filetes y numeración dorados, botón principal marfil sólido y ejemplos como lista editorial. La marca nueva cuenta el producto: un astrolabio con planetas en su órbita y uno solo fuera de ella, en rosa. Las cifras de la portada salen de `lib/counts.mjs` (con test), no de números escritos a mano.
 
+**Cuarta vuelta: probarlo en la pantalla de quien lo usa.** Todo lo anterior se miraba en un monitor alto. En una notebook con zoom (unos 1536 × 730 px útiles) la portada se rompía: el texto iba posicionado encima del arte, así que el título tapaba la estrella, el buscador tapaba el sistema y las cifras quedaban cortadas abajo. Se rearmó con el texto en flujo normal a la izquierda y el arte como panel a la derecha que se funde con la noche, con tamaños que dependen también del alto (`vh`). Desde ahí, cada cambio visual se verifica con capturas en 1280 × 650, 1536 × 730, 1440 × 900, 1920 × 1080 y celular.
+
+Lo que se cambió después, cada cosa por una reacción concreta:
+- **El arte de la portada.** La ilustración de K2-138 es un original de poco detalle (47 KB) y a tamaño de panel parecía un boceto al lado del resto. Retocarla o recolorearla va contra la regla de usar las imágenes tal cual, así que se cambió por la foto de los Acantilados Cósmicos del JWST.
+- **El análisis abrumaba.** Abría con un bloque de seis oraciones arriba de la tabla. Ahora: filtros, tres cifras (analizados, para observar, apartados), las dos primeras oraciones de la lectura con "Leer la lectura completa" (`lib/lead.mjs`, con test) y secciones numeradas con el método plegado.
+- **El buscador de la sesión va abajo.** Fijo arriba no se entendía dónde escribir; abajo, en una barra opaca con filete dorado, es donde se escribe en cualquier conversación.
+
+### ORBIT: de enumerar datos a responder (diciembre)
+
+**Qué estaba mal.** La prueba fue preguntar "¿cuáles son los planetas más fríos?". El sistema entendió "temperatura ≤ 200 K", analizó 305 planetas y devolvió los más *raros* entre los fríos, en un párrafo que empezaba "Se analizaron 305 planetas que contaban con las variables del modelo completas…". Nunca dijo cuál es el más frío. Eran cinco problemas distintos:
+
+1. **Respondía otra pregunta.** El grafo tenía un solo camino de datos (filtrar y puntuar rareza). Ningún prompt podía arreglar eso: el modelo solo puede elegir entre caminos que existen.
+2. **Sonaba a sección de métodos** porque el prompt lo pedía: "Primera oración: cuántos planetas se analizaron y con qué filtros".
+3. **No interpretaba.** "0 para observar" se leía como un fracaso cuando en realidad los mejores del grupo ya tenían observaciones del JWST aprobadas.
+4. **No recordaba.** Cada prompt veía solo la última pregunta: "¿y de esos?" no tenía a qué referirse.
+5. **No sabía decir que no**, y "haceme una intro" o "qué te puedo preguntar" caían en un saludo fijo que respondía lo mismo a todo.
+
+**Qué se hizo, un commit y un test por cosa:**
+- **Explorar.** Un camino nuevo para rankings, listas y conteos sobre el catálogo entero. Es el otro propósito de la herramienta: quien elige objetivos necesita explorar el dataset rápido, no solo encontrar raros. Sin esto entraría directo al archivo de la NASA. Se pueden filtrar y ordenar también TSM, ESM, brillo de la estrella y año.
+- **Fuera de tema** con plantilla: el modelo no redacta la negativa, así no contesta "un poquito".
+- **Una sola voz, ORBIT.** Un bloque de personaje compartido por los cuatro prompts que redactan. Responde primero, dice qué significa y qué haría. No usa jerga interna, escribe con coma decimal y solo ofrece lo que sabe hacer (la lista sale de las mismas columnas del código, y un test las mantiene sincronizadas). Los prompts siguen siendo uno por tarea: se comparte quién habla, no el objetivo.
+- **Memoria** de 6 turnos resumidos, con un reducer de LangGraph. El tope es por costo: cada turno recordado viaja en cada llamada.
+- **Contexto de la KB en las lecturas de datos.** El informe y la exploración buscan material para explicar. La exploración busca además con el código de la columna ordenada, así entra su definición. En la prueba real, "el más frío tiene 1 K" pasó a decir que eran gigantes fotografiados lejos de su estrella y que esa temperatura no es una medición térmica.
+- **ORBIT tiene cara:** un planetita-robot propio, con el anillo del astrolabio y la antena con el planeta rosa de la marca.
+
+**Errores que aparecieron al probar con Gemini real** (unas 20 llamadas en total):
+- **Los sospechosos se contaban mal desde antes.** El informe y la pantalla decían "10 apartados" cuando eran 39: contaban la lista recortada que se muestra. Ahora el estado guarda el total.
+- **"Percentil 97" a secas.** ORBIT llamó raros a dos planetas que la pantalla no marcaba como raros (el corte es 98). Cada fila ahora dice "es raro" o "no es raro".
+- **Ofrecía acciones que no existen** ("ordenar por tiempo asignado del JWST"). La lista de capacidades en el personaje lo redujo, pero no lo eliminó: falta medirlo con los evals.
+
+**¿Sigue siendo un workflow?** Sí. Hay más caminos, pero el modelo sigue sin elegir el siguiente paso: clasifica, traduce y redacta. Lo que cambió es que el producto ahora cubre las dos preguntas de quien elige objetivos: qué hay ("los mejores objetivos entre los rocosos") y qué es raro.
+
 ### Se borró la interfaz de Gradio (`app.py`)
 
 Había dos interfaces: la primera, en Gradio (`app.py`), y la de Next.js. Mantener dos es mantener dos lugares donde el producto puede comportarse distinto, y la de Gradio ya se había desincronizado del grafo. Lo único que tenía Gradio y no Next era una pestaña con la tabla del catálogo; el rediseño la reemplaza por algo más útil: la tabla de resultados de cada análisis. Al borrarla sale `gradio` de las dependencias, que era la más pesada que no se usaba en otro lado.
@@ -475,5 +511,8 @@ Línea de base de la v1 congelada en `reports/baseline_v1.json` (top 20 y fecha 
 - [ ] Umbrales de TSM por tamaño de Kempton+2018 para que "recomendado" exija un mínimo de observabilidad.
 - [ ] Modelar la excentricidad solo entre los planetas que la tienen medida.
 - [ ] Mostrarle la herramienta a 3 a 5 personas que escriban propuestas y mirar qué hacen con la tabla.
-- [ ] Que las dos preguntas sugeridas al final de una explicación se puedan clickear.
+- [x] Que las dos preguntas sugeridas al final de una explicación se puedan clickear.
+- [ ] Sumar a los evals los caminos nuevos: un ranking ("los más fríos"), uno fuera de tema, un "no entendí" y un "de esos".
+- [ ] Filtrar por "ya tiene / no tiene observaciones del JWST": es una pregunta natural y ORBIT la ofrece aunque no exista.
+- [ ] Volver a bajar el catálogo con la distancia (`sy_dist`) para responder "los más cercanos".
 - [x] Marcar qué clase de raro es cada planeta: etiquetas de enana marrón, período ultracorto y super-puff.

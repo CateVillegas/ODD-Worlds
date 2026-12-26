@@ -2,7 +2,7 @@
 
 Una herramienta que responde **en español y en lenguaje natural** cuáles de los exoplanetas confirmados son **estadísticamente anómalos**, **en qué** son anómalos y **cuáles de esos conviene observar**.
 
-![Análisis de planetas rocosos: filtros editables, recomendados para observar, los 20 más raros y la ficha con el planeta ilustrado, su tránsito y dónde cae frente a la población](docs/img/analisis.png)
+![Análisis de planetas rocosos: recomendados para observar, los 20 más raros con en qué es raro cada uno, y la ficha con el planeta ilustrado y en qué variables se aleja de lo típico](docs/img/analisis.png)
 
 *Planetas gigantes (radio ≥ 6), con los filtros armados a mano: los recomendados para observar (primero los que tienen la masa medida), los 20 más raros con en qué lo son, qué valor calculó el archivo y qué clase de raro es (enana marrón, super-puff), y la ficha del elegido frente a la población. Captura de la app con datos reales, sin modelo de lenguaje.*
 
@@ -64,11 +64,13 @@ flowchart TD
 
 ### La interfaz
 
-Dirección visual "Noche estrellada": la mística del cielo nocturno con un toque de fantasía, pero con los datos de verdad. La portada es la herramienta (el buscador sobre arte de NASA/JPL y, más abajo, una galaxia 3D donde cada punto es un planeta del catálogo y los más raros brillan en rosa); la marca es un astrolabio con un solo planeta fuera de su órbita; las explicaciones viven en una barra lateral. "La historia" cuenta el producto en seis capítulos con scroll, sobre arte de NASA/JPL y fotos del JWST con su crédito. Reglas en [`frontend/DESIGN.md`](frontend/DESIGN.md).
+Dirección visual "Noche estrellada": la mística del cielo nocturno con un toque de fantasía, pero con los datos de verdad. La portada es la herramienta (el buscador junto a los Acantilados Cósmicos fotografiados por el JWST y, más abajo, una galaxia 3D donde cada punto es un planeta del catálogo y los más raros brillan en rosa); la marca es un astrolabio con un solo planeta fuera de su órbita; las explicaciones viven en una barra lateral. Cada respuesta la firma ORBIT, el asistente, con su avatar; la conversación es una bitácora con el buscador fijo abajo. "La historia" cuenta el producto en seis capítulos con scroll, sobre arte de NASA/JPL y fotos del JWST con su crédito. Reglas en [`frontend/DESIGN.md`](frontend/DESIGN.md).
 
 ![Portada: los Acantilados Cósmicos del JWST, el buscador, ejemplos y cifras reales del catálogo](docs/img/inicio.png)
 
-![Ideas para preguntar: analizar, entender y repreguntar, con preguntas que se tocan](docs/img/ideas.png)
+![ORBIT responde una búsqueda: los mejores objetivos para el JWST entre los rocosos, ordenados por TSM, con cuántos cumplen, cuáles ya mira el JWST y la ficha del primero](docs/img/explorar.png)
+
+![Ideas para preguntar: explorar, analizar, entender y repreguntar, con preguntas que se tocan](docs/img/ideas.png)
 
 ![La historia: allá afuera hay miles de mundos, sobre la ilustración de TRAPPIST-1f](docs/img/historia.png)
 
@@ -179,7 +181,8 @@ python -m evals.evaluator --yes        # corre los casos y escribe reports/evals
 - **"msini" se mezcla con masa real** en la comparación sin radio: es una masa mínima. Es una medición, no una fórmula, y alcanza para etiquetar enanas marrones (la real es mayor), pero no es la masa.
 - **"Recomendado" todavía no exige un mínimo de TSM.** Hoy se ordena por TSM; el paso siguiente son los umbrales por tamaño de planeta de Kempton+2018.
 - **Las órbitas excéntricas genuinas quedan fuera del score.** Modelarlas solo entre planetas con excentricidad medida es el paso siguiente.
-- **Evaluación end-to-end pendiente:** el evaluador está listo; faltan los casos.
+- **Evaluación end-to-end pendiente:** el evaluador está listo; faltan los casos. El tono de ORBIT y que no ofrezca lo que no sabe hacer solo se pueden medir ahí: en las pruebas a mano todavía propuso una vez "filtrar los que ya tienen tiempo del JWST", que no es un filtro que exista.
+- **"Los más cercanos" no se puede responder:** el catálogo descargado no trae la distancia (`sy_dist`). Agregarla es volver a bajarlo con esa columna.
 - **Entre los rocosos raros, ninguno recomendado está listo para proponer:** ninguno tiene la masa medida. Es un resultado, no un error: para ellos el paso siguiente es velocidad radial, no el JWST. Que la herramienta sirva también para elegir objetivos de seguimiento en tierra es una hipótesis a probar.
 - **No está validado con usuarios.** Que el hueco exista para quien escribe propuestas es una hipótesis; el paso siguiente es mostrárselo a 3 a 5 personas y mirar qué hacen con la tabla.
 
@@ -191,17 +194,21 @@ Deploy, autenticación y base de datos relacional (es una herramienta local de u
 
 ## Estructura
 
-```
-odd_worlds/
-  catalog/   fetch.py (descarga y snapshot) · anomaly.py (modelo, atribución, calidad) · filters.py
-  kb/        build.py (descarga y chunking) · search.py (búsqueda híbrida)
-  agent/     graph.py (grafo) · prompts.py · llm.py (Gemini)
-api.py       FastAPI: POST /chat, POST /analyze (sin LLM), GET /population
-frontend/    Next.js (DESIGN.md: sistema de diseño)
-docs/        maquetas de diseño y capturas
-experiments/ scripts que generan reports/
-evals/       evaluador end-to-end y consultas etiquetadas de recuperación
-tests/       pytest
-```
+El código se lee en el orden en que viaja una pregunta: los **datos** (el catálogo y la base de conocimiento), el **agente** que decide qué hacer con ellos, la **API** que lo expone y la **interfaz**. Alrededor, lo que lo verifica: tests, evals y los experimentos que producen cada número de los documentos.
 
-**Stack:** Python 3.12 · LangGraph · Gemini (google-genai) · scikit-learn · sentence-transformers (`paraphrase-multilingual-MiniLM-L12-v2`, local) · rank-bm25 · pandas · FastAPI · Next.js (sin librería de componentes).
+| Carpeta | Qué hay | Archivos |
+|---|---|---|
+| `odd_worlds/catalog/` | Todo lo que toca el catálogo de la NASA. Código determinista, sin modelo de lenguaje. | `fetch.py` descarga el catálogo una vez y guarda una copia fija · `anomaly.py` el modelo de rareza (Isolation Forest), en qué es raro cada planeta, la calidad del dato y las etiquetas · `filters.py` qué columnas se pueden filtrar y cómo se afloja un filtro · `explore.py` ordenar, listar y contar |
+| `odd_worlds/kb/` | La base de conocimiento: lo que ORBIT usa para explicar. | `build.py` baja las fuentes de la lista blanca y las corta en fragmentos · `search.py` búsqueda híbrida (BM25 + embeddings, fusionados con RRF) |
+| `odd_worlds/agent/` | ORBIT: el grafo de LangGraph. El modelo interpreta y redacta; el código decide el camino. | `graph.py` nodos, ruteo y memoria · `prompts.py` el personaje y un prompt por tarea · `llm.py` la única puerta a Gemini |
+| `api.py` | La API (FastAPI) que usa la interfaz. | `POST /chat` una pregunta · `POST /analyze` filtros editados, sin modelo · `GET /population` el catálogo para dibujar |
+| `frontend/` | La web (Next.js). | `app/` la página y las rutas que reenvían a la API · `components/` cada pieza de la pantalla · `lib/` lógica pura con sus tests · `public/art/` imágenes de NASA/ESA, con el origen de cada una en `FUENTES.md` · `DESIGN.md` el sistema de diseño |
+| `data/` | Lo descargado y lo calculado. No se edita a mano. | `catalog/` la copia del catálogo y su fecha · `kb/raw/` las páginas tal como se bajaron, legibles · `kb/chunks.parquet` y `kb/embeddings.npy` el índice (se regeneran, fuera del repo) · `conversations.db` las conversaciones (fuera del repo) |
+| `tests/` | pytest. Nunca llaman a Gemini ni salen a internet. | `conftest.py` un catálogo sintético y un Gemini simulado · un archivo por comportamiento (`test_cycle.py`, `test_explore.py`, `test_memory.py`…) |
+| `evals/` | Evaluación contra Gemini real: lo que los tests no pueden probar. | `evaluator.py` corre casos de punta a punta · `cases.example.jsonl` el formato de un caso · `retrieval.jsonl` consultas etiquetadas para medir la búsqueda |
+| `experiments/` → `reports/` | De dónde sale cada número de los documentos. | un script por pregunta (el mínimo de 100 planetas, la excentricidad, la estabilidad, la búsqueda…) y su reporte, en Markdown y JSON |
+| `docs/` | Capturas y diseño. | `img/` las capturas de este README · `diseno/` las maquetas de las primeras direcciones visuales |
+
+En la raíz, [`BITACORA.md`](BITACORA.md) es el diario de decisiones: qué se probó, qué falló y por qué quedó lo que quedó.
+
+**Stack:** Python 3.12 · LangGraph · Gemini (google-genai) · scikit-learn · sentence-transformers (`paraphrase-multilingual-MiniLM-L12-v2`, local) · rank-bm25 · pandas · FastAPI · Next.js y three.js para la galaxia y los planetas (sin librería de componentes).
