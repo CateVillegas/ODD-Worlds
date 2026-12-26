@@ -2,7 +2,7 @@
 
 Una herramienta que responde **en español y en lenguaje natural** cuáles de los exoplanetas confirmados son **estadísticamente anómalos**, **en qué** son anómalos y **cuáles de esos conviene observar**.
 
-![Análisis de planetas gigantes: filtros editables, recomendados para observar, tabla de los 20 más raros con etiquetas y ficha del planeta elegido frente a la población](docs/img/analisis.png)
+![Análisis de planetas rocosos: filtros editables, recomendados para observar, los 20 más raros y la ficha con el planeta ilustrado, su tránsito y dónde cae frente a la población](docs/img/analisis.png)
 
 *Planetas gigantes (radio ≥ 6), con los filtros armados a mano: los recomendados para observar (primero los que tienen la masa medida), los 20 más raros con en qué lo son, qué valor calculó el archivo y qué clase de raro es (enana marrón, super-puff), y la ficha del elegido frente a la población. Captura de la app con datos reales, sin modelo de lenguaje.*
 
@@ -10,7 +10,7 @@ Una herramienta que responde **en español y en lenguaje natural** cuáles de lo
 
 **Qué tiene de distinto:** las herramientas de priorización publicadas ordenan por TSM dentro de cada tipo de planeta: responden "¿cuál es el mejor objetivo de un tipo conocido?". Esta responde **"¿cuál es raro, y por lo tanto tiene una pregunta científica propia, y todavía nadie lo pidió?"**, y dice cuánto confiar en esa rareza.
 
-**Lo que no es:** un chatbot de astronomía. **El modelo de lenguaje no aporta ni un dato.** Interpreta la pregunta y redacta; los números salen del catálogo de la NASA y de código determinista. La interfaz es una mesa de trabajo: se pide en lenguaje natural **o con filtros**, y el resultado es una tabla que se puede corregir, comparar y exportar. Sin clave de Gemini, todo el análisis funciona igual.
+**Lo que no es:** un chatbot de astronomía. **El modelo de lenguaje no aporta ni un dato.** Interpreta la pregunta y redacta; los números salen del catálogo de la NASA y de código determinista. La interfaz se usa primero y se lee después: se pide en lenguaje natural **o con filtros**, y el resultado es una tabla que se puede corregir, comparar y exportar. Sin clave de Gemini, todo el análisis funciona igual.
 
 **Tampoco es un agente autónomo, y es a propósito.** Es un *workflow*: un grafo fijo donde el LLM está en los bordes (clasificar, extraer filtros, redactar) y cada decisión de flujo la toma código testeable. Un agente que eligiera sus propios pasos agregaría costo, resultados que cambian entre corridas y evaluaciones más difíciles, para hacer lo que acá son unas pocas reglas fijas. La parte que sí itera (aflojar filtros hasta tener datos suficientes) es un ciclo determinista. Por qué y qué cambiaría esa decisión: [bitácora](BITACORA.md#agente-workflow-o-chatbot).
 
@@ -57,11 +57,13 @@ flowchart TD
 
 ### La interfaz
 
-Dirección visual "Catálogo": la página de datos de una revista científica, porque el usuario lee papers todos los días y porque casi toda interfaz de astronomía es oscura con estrellas. Hay tres maquetas comparadas con los mismos datos reales en [`docs/diseno/`](docs/diseno/README.md) y las reglas del sistema de diseño en [`frontend/DESIGN.md`](frontend/DESIGN.md).
+Dirección visual "Noche estrellada": la mística del cielo nocturno con un toque de fantasía, pero con los datos de verdad. La portada es la herramienta (el buscador grande y una galaxia 3D donde cada punto es un planeta del catálogo y los más raros brillan en rosa); las explicaciones viven en una barra lateral. "La historia" cuenta el producto en seis capítulos con scroll, sobre arte de NASA/JPL y fotos del JWST con su crédito. Reglas en [`frontend/DESIGN.md`](frontend/DESIGN.md).
 
-![Pantalla de inicio: qué hace, qué se puede pedir y cómo leer los resultados](docs/img/inicio.png)
+![Portada: buscador, ejemplos y la galaxia de los planetas del catálogo](docs/img/inicio.png)
 
----
+![La historia: allá afuera hay miles de mundos, sobre la ilustración de TRAPPIST-1f](docs/img/historia.png)
+
+![La historia: el astrolabio con el catálogo real, los raros que nadie pidió mirar en rosa y los que ya tienen JWST en cian](docs/img/historia-telescopio.png)
 
 ## Decisiones que vale la pena discutir
 

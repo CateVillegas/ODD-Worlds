@@ -31,6 +31,8 @@ Investigadoras e investigadores que arman una propuesta de observación de atmó
 | Componentes | Filetes finos en vez de tarjetas; tablas como en una revista | Paneles con borde de 1 px, barras segmentadas tipo instrumento | Píldoras, bloques de color de fondo |
 | Detalle reconocible | El símbolo del planeta con una luna bermellón; las notas de calidad como notas al margen | El modo luz roja, que tiene una razón de ser (visión nocturna) | La figura gigante con el planeta rotulado como en un paper |
 
+> **Actualización (diciembre):** la dirección A se reemplazó por "Noche estrellada" (reglas en [`frontend/DESIGN.md`](../../frontend/DESIGN.md)). El "Catálogo" funcionaba como mesa de trabajo, pero se sentía sin vida y escondía el buscador; quien la usó pidió algo que transmitiera la mística del espacio. Lo que se conservó de A: la confianza a la vista, el rosa (antes bermellón) solo para "raro" y los estados de calidad con forma. El porqué completo está en la bitácora. Lo que sigue es el registro de la primera decisión.
+
 ## 4. Elección: A, con la figura grande de C
 
 **Por qué A.**

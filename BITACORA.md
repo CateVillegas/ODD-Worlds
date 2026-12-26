@@ -405,6 +405,26 @@ Decisiones técnicas del front:
 
 ---
 
+### Segundo rediseño: "Noche estrellada" (diciembre)
+
+**Qué falló del "Catálogo".** Funcionaba como mesa de trabajo, pero la reacción de quien lo usó fue clara: "parece un diario de papel sin vida". Dos problemas concretos: el buscador estaba abajo y pasaba desapercibido, y la portada era un bloque de texto (qué hace, tres capacidades, cómo leer) que nadie lee antes de probar.
+
+**Pensar en quién llega.** La gente no lee primero: prueba. Entonces la portada pasa a ser la herramienta (una frase, el buscador grande, ejemplos que se tocan) y todo lo que explica se muda a páginas de una barra lateral: "Ideas para preguntar", "Cómo leer los resultados", "Los datos". A esas páginas se va cuando aparece una duda, no antes. Con resultados en pantalla, el buscador queda fijo arriba, donde se ve.
+
+**Lo visual cuenta la historia con datos de verdad.**
+- La portada es una galaxia en 3D (three.js) donde cada punto es uno de los planetas del catálogo, ubicado por período, radio y temperatura. Los que brillan en rosa son el 2% más raro según el mismo modelo del análisis: `GET /population` ahora trae la rareza de cada planeta (y si es dudoso y si ya tiene JWST), con test. Antes de escribir nada ya se ve qué busca el producto.
+- "La historia" es un scrollytelling en seis capítulos: los mundos, casi todos se parecen, algunos no, raro no siempre es real, el telescopio no alcanza, tu turno. El escenario es un astrolabio que dibuja el catálogo real y va encendiendo capas (raros, dudosos, ya observados, los que nadie pidió mirar). Las cifras de cada capítulo se calculan en la página desde `/population`.
+- En la ficha, el planeta es una esfera 3D (color por temperatura, tamaño por radio) y el tránsito se anima a escala real con su curva de luz (`lib/transit.mjs`, fracción tapada exacta de dos discos, con test). Las dos cosas dicen al pie que son ilustraciones.
+
+**El arte.** La primera versión de "La historia" tenía una cresta y una persona con telescopio dibujadas con formas simples sobre una foto del JWST: al lado de una imagen real se veían infantiles. Se sacó todo lo dibujado a mano y el escenario quedó para arte de verdad: la ilustración de la superficie de TRAPPIST-1f (NASA/JPL), los Pilares de la Creación y los Acantilados de Carina (JWST) y la ilustración de LHS 475 b (ESA/Webb). Son de uso libre con crédito (CC BY 4.0 en ESA/Webb; pautas de uso de NASA), el crédito va visible junto a cada imagen y el origen de cada archivo queda en `frontend/public/art/FUENTES.md`. No se les cambia el color: se oscurecen o desenfocan como fondo, nada más.
+
+**Decisiones técnicas.**
+- **Dependencia nueva: `three`** (y sus tipos), solo para la galaxia y el planeta. Una nube de 5.700 puntos que se puede girar no se hace bien con SVG.
+- **Paleta validada sobre el fondo oscuro.** El par rosa/azul de "por encima/por debajo de lo típico" pasó el validador (daltonismo, contraste, banda de luminosidad); el primer neón, más brillante, no.
+- **El rosa sigue siendo solo "raro"**; el dorado del astrolabio es adorno y nunca codifica un dato.
+- **Reducir movimiento:** con esa preferencia, el cielo, la galaxia, el planeta y el tránsito se dibujan una vez y quedan quietos.
+- **El capítulo activo se calcula en cada scroll** (qué capítulo cruza la mitad de la pantalla) y no con IntersectionObserver, que con saltos rápidos a veces no avisaba y dejaba la imagen un capítulo atrás.
+
 ### Se borró la interfaz de Gradio (`app.py`)
 
 Había dos interfaces: la primera, en Gradio (`app.py`), y la de Next.js. Mantener dos es mantener dos lugares donde el producto puede comportarse distinto, y la de Gradio ya se había desincronizado del grafo. Lo único que tenía Gradio y no Next era una pestaña con la tabla del catálogo; el rediseño la reemplaza por algo más útil: la tabla de resultados de cada análisis. Al borrarla sale `gradio` de las dependencias, que era la más pesada que no se usaba en otro lado.
