@@ -58,3 +58,34 @@ def test_el_informe_y_la_exploracion_traen_contexto_de_la_kb(catalog, fake_llm, 
     fake_llm.filters = json.dumps({"conditions": [], "sort_by": "pl_eqt", "descending": False, "limit": 5})
     graph.build_graph().invoke({"question": "los más fríos", "trace": []})
     assert "Mundos helados." in fake_llm.prompts[-1]
+
+
+def test_la_exploracion_busca_la_definicion_de_la_columna_ordenada(catalog, fake_llm, monkeypatch):
+    # "El más frío tiene 1 K" necesita la aclaración de qué mide la
+    # temperatura de equilibrio (solo el calor que recibe de su estrella).
+    # Esa definición está en la documentación de columnas de la KB; con la
+    # pregunta sola, la búsqueda no la traía.
+    consultas = []
+    monkeypatch.setattr(graph, "kb_search", lambda q, k=5: consultas.append(q) or pd.DataFrame(
+        columns=["source", "section", "url", "text"]))
+    fake_llm.intent = "explore"
+    fake_llm.filters = json.dumps({"conditions": [], "sort_by": "pl_eqt", "descending": False, "limit": 5})
+    graph.build_graph().invoke({"question": "los más fríos", "trace": []})
+    assert any("pl_eqt" in q for q in consultas)
+
+
+def test_cada_fila_de_la_lista_dice_como_se_descubrio(catalog, fake_llm):
+    fake_llm.intent = "explore"
+    fake_llm.filters = json.dumps({"conditions": [], "sort_by": "pl_eqt", "descending": False, "limit": 5})
+    graph.build_graph().invoke({"question": "los más fríos", "trace": []})
+    assert "descubierto por tránsito" in fake_llm.prompts[-1] or "descubierto por velocidad radial" in fake_llm.prompts[-1]
+
+
+def test_orbit_solo_ofrece_lo_que_sabe_hacer_y_escribe_como_en_argentina():
+    from odd_worlds.agent.prompts import PERSONA
+
+    # Si sugiere "ordenar por tiempo asignado del JWST" y eso no existe, la
+    # siguiente pregunta falla. La lista sale de las columnas reales.
+    for label, _unit in graph.COL_TEXT.values():
+        assert label in PERSONA, label
+    assert "coma decimal" in PERSONA

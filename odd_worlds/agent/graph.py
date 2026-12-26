@@ -548,6 +548,18 @@ COL_TEXT = {
 }
 
 
+# El método de descubrimiento explica muchas rarezas de una lista: los
+# gigantes fotografiados lejos de su estrella tienen temperaturas de
+# equilibrio de pocos kelvin, y eso no quiere decir que estén helados.
+METHOD_ES = {
+    "Transit": "tránsito", "Radial Velocity": "velocidad radial", "Microlensing": "microlente",
+    "Imaging": "imagen directa", "Transit Timing Variations": "variaciones en el tiempo de tránsito",
+    "Eclipse Timing Variations": "variaciones en el tiempo de eclipse",
+    "Orbital Brightness Modulation": "modulación de brillo orbital", "Pulsar Timing": "cronometraje de púlsar",
+    "Astrometry": "astrometría",
+}
+
+
 def _val(col: str, v) -> str:
     if v is None or pd.isna(v):
         return "s/d"
@@ -573,7 +585,8 @@ def _format_listing(rows: list[dict], sort_by: str | None) -> str:
             rare = f"rareza en el catálogo: percentil {100 * score:.0f}" + (" (raro)" if score >= RARE_PERCENTILE else "")
         jwst = (f"JWST: {r['jwst_obs']} observaciones aprobadas" if r.get("jwst_obs")
                 else "JWST: sin observaciones aprobadas")
-        lines.append(f"{i}. {r['pl_name']} — {vals}; {rare}; {jwst}")
+        method = METHOD_ES.get(r.get("discoverymethod"), r.get("discoverymethod") or "método desconocido")
+        lines.append(f"{i}. {r['pl_name']} — {vals}; descubierto por {method}; {rare}; {jwst}")
     return "\n".join(lines)
 
 
@@ -615,13 +628,22 @@ def explore(state: State) -> State:
             "trace": _step(state, f"explore → {total} cumplen, se muestran {len(rows)}")}
 
 
+def _explore_query(question: str, q: dict) -> str:
+    """Qué buscar en la KB para leer una lista: la pregunta más el nombre y
+    el código de la columna ordenada. Así entra su definición (la KB tiene un
+    fragmento por columna) y ORBIT puede decir qué mide de verdad."""
+    col = q.get("sort_by")
+    return f"{question} {COL_TEXT[col][0]} {col}" if col in COL_TEXT else question
+
+
 def explore_report(state: State) -> State:
     """Redacta la lectura de la lista con el LLM."""
     q, rows = state["explore"], state.get("listing", [])
     listing = _format_listing(rows, q.get("sort_by"))
     prompt = EXPLORE.format(question=state["question"], filters=describe(q["conditions"]),
                             order=_order_text(q), total=q["total"], shown=len(rows), listing=listing,
-                            kb_hits=_reference(state["question"]), history=_history(state))
+                            kb_hits=_reference(_explore_query(state["question"], q)),
+                            history=_history(state))
     try:
         answer, step = _call_llm(prompt), "explore_report → respuesta generada"
     except llm.LLMError:
