@@ -22,7 +22,10 @@ from odd_worlds.catalog.anomaly import FEATURES, _fmt_ecc, analyze
 from odd_worlds.catalog import fetch as catalog
 from odd_worlds.kb.search import search as kb_search
 from odd_worlds.agent import llm
-from odd_worlds.agent.prompts import ROUTER, EXPLAIN, REPORT, FILTERS, FOLLOWUP
+from odd_worlds.agent.prompts import (
+    ROUTER, EXPLAIN, REPORT, FILTERS, FOLLOWUP, EXPLORE_QUERY, EXPLORE,
+)
+from odd_worlds.catalog.explore import ExploreSpec, explore as explore_catalog
 from odd_worlds.catalog.filters import (
     DISCOVERY_METHODS, NUMERIC, FilterSpec, apply_filters, describe, relax_step, relaxable,
 )
@@ -61,6 +64,11 @@ class State(TypedDict, total=False):
     filters_failed: bool
     kb_hits: str
     kb_sources: list[str]
+    # Exploración: la consulta (filtros, orden, límite, total) y la lista.
+    explore: dict
+    listing: list[dict]
+    # "analysis" o "explore": de qué habla un seguimiento.
+    last_kind: str
     answer: str
     trace: list[str]
 
@@ -130,7 +138,7 @@ def _to_records(df: pd.DataFrame, n: int = TOP_N) -> list[dict]:
     cols = ["pl_name", "hostname", "discoverymethod", "disc_year",
             "anomaly_score", "compared_on", "anomaly_type", "quality_status", "quality_flag",
             "mass_source", "mass_rel_err", "tags", *FEATURES,
-            *[f"z_{f}" for f in FEATURES], "pl_orbeccen", "pl_tsm", "pl_esm", "jwst_obs",
+            *[f"z_{f}" for f in FEATURES], "pl_orbeccen", "pl_tsm", "pl_esm", "sy_kmag", "jwst_obs",
             # la estrella: la ficha dibuja el tránsito a escala (radio del
             # planeta sobre radio de la estrella) y con el color de su temperatura
             "st_rad", "st_teff"]
@@ -197,9 +205,39 @@ def _format_scored(results: list[dict], top_n: int = 10) -> str:
     return "\n".join(lines)
 
 
+# ── rareza frente al catálogo completo ───────────────────────
+
+# Desde este percentil un planeta se marca como raro en una exploración. Es
+# el mismo corte que usa la portada (frontend/lib/counts.mjs): un planeta no
+# puede ser raro en una pantalla y no en otra.
+RARE_PERCENTILE = 0.98
+
+_GLOBAL: list = []  # [(catálogo del que salió, rareza por nombre)]
+
+
+def global_scores() -> pd.DataFrame:
+    """Rareza, calidad y atribución de cada planeta frente a todo el catálogo.
+
+    Una exploración ("los más fríos") no arma un grupo para comparar: para
+    decir si un planeta de la lista es raro se usa su rareza frente al
+    catálogo entero, la misma que muestra la portada. Se calcula una vez por
+    catálogo cargado (Isolation Forest sobre ~5.700 planetas tarda segundos)
+    y se guarda junto al objeto del que salió, para no servir la de otro
+    catálogo (en los tests se cambia por uno sintético).
+    """
+    full = catalog.load_catalog()
+    if _GLOBAL and _GLOBAL[0][0] is full:
+        return _GLOBAL[0][1]
+    scored = analyze(catalog.complete_catalog())
+    added = [c for c in scored.columns if c not in full.columns]
+    out = scored.drop_duplicates("pl_name").set_index("pl_name")[added]
+    _GLOBAL[:] = [(full, out)]
+    return out
+
+
 # ── nodos ────────────────────────────────────────────────────
 
-Intent = Literal["greeting", "knowledge", "analysis", "followup", "ask_user"]
+Intent = Literal["greeting", "knowledge", "analysis", "explore", "followup", "ask_user"]
 
 
 class RouterOutput(BaseModel):
@@ -289,6 +327,7 @@ def parse_filters(state: State) -> State:
         "results": [],
         "suspects": [],
         "recommendations": [],
+        "last_kind": "analysis",
         "trace": _step(state, f"parse_filters → {describe(filters)}"),
     }
 
@@ -431,8 +470,120 @@ def report(state: State) -> State:
     return {"answer": answer, "trace": _step(state, step)}
 
 
+# ── explorar ─────────────────────────────────────────────────
+
+# Cómo se nombra y en qué unidad va cada columna en el texto para el modelo.
+COL_TEXT = {
+    "pl_orbper": ("período", "días"), "pl_rade": ("radio", "R⊕"), "pl_bmasse": ("masa", "M⊕"),
+    "pl_dens": ("densidad", "g/cm³"), "pl_eqt": ("temperatura de equilibrio", "K"),
+    "pl_orbeccen": ("excentricidad", ""), "st_teff": ("temperatura de la estrella", "K"),
+    "pl_tsm": ("TSM", ""), "pl_esm": ("ESM", ""), "sy_kmag": ("brillo de la estrella (K)", "mag"),
+    "disc_year": ("año de descubrimiento", ""),
+}
+
+
+def _val(col: str, v) -> str:
+    if v is None or pd.isna(v):
+        return "s/d"
+    unit = COL_TEXT.get(col, (col, ""))[1]
+    num = f"{v:.0f}" if col in ("pl_eqt", "st_teff", "disc_year") else f"{v:.3g}"
+    return f"{num} {unit}".strip()
+
+
+def _format_listing(rows: list[dict], sort_by: str | None) -> str:
+    """Una línea por planeta con lo que hace falta para leer la lista: el
+    valor por el que se ordenó, unas medidas de contexto y las tres marcas
+    del producto (raro, dato dudoso, ya mirado por el JWST)."""
+    shown = list(dict.fromkeys(([sort_by] if sort_by else []) + ["pl_rade", "pl_bmasse", "pl_eqt"]))
+    lines = []
+    for i, r in enumerate(rows, 1):
+        vals = "; ".join(f"{COL_TEXT[c][0]} {_val(c, r.get(c))}" for c in shown)
+        score = r.get("anomaly_score")
+        if r.get("quality_status") == "sospechoso":
+            rare = f"dato dudoso: {r.get('quality_flag')}"
+        elif score is None:
+            rare = "sin rareza calculada (le faltan medidas para compararlo)"
+        else:
+            rare = f"rareza en el catálogo: percentil {100 * score:.0f}" + (" (raro)" if score >= RARE_PERCENTILE else "")
+        jwst = (f"JWST: {r['jwst_obs']} observaciones aprobadas" if r.get("jwst_obs")
+                else "JWST: sin observaciones aprobadas")
+        lines.append(f"{i}. {r['pl_name']} — {vals}; {rare}; {jwst}")
+    return "\n".join(lines)
+
+
+def _order_text(q: dict) -> str:
+    if not q.get("sort_by"):
+        return "sin orden (búsqueda o conteo)"
+    label = COL_TEXT.get(q["sort_by"], (q["sort_by"], ""))[0]
+    return f"{label}, de {'mayor a menor' if q.get('descending', True) else 'menor a mayor'}"
+
+
+def parse_query(state: State) -> State:
+    """Traduce una pregunta de exploración a filtros, orden y cantidad."""
+    prompt = EXPLORE_QUERY.format(
+        question=state["question"],
+        methods=", ".join(DISCOVERY_METHODS),
+        columns="\n".join(f"- {c}: {d}" for c, d in NUMERIC.items()),
+    )
+    try:
+        spec = llm.call_structured(prompt, ExploreSpec)
+    except llm.LLMError:
+        return {"filters_failed": True, "trace": _step(state, "parse_query → no se pudo interpretar")}
+    q = {"conditions": [c.model_dump() for c in spec.conditions], "sort_by": spec.sort_by,
+         "descending": spec.descending, "limit": spec.limit}
+    return {"explore": q, "filters_failed": False,
+            "trace": _step(state, f"parse_query → {describe(q['conditions'])}; orden: {_order_text(q)}")}
+
+
+def explore(state: State) -> State:
+    """Filtra y ordena el catálogo entero, no solo los planetas completos:
+    "el más frío" puede no tener la masa medida y sigue siendo el más frío.
+    Cada fila trae su rareza frente al catálogo, si se pudo calcular."""
+    q = state["explore"]
+    top, total = explore_catalog(catalog.load_catalog(), q["conditions"], q["sort_by"],
+                                 q["descending"], q["limit"])
+    merged = top.join(global_scores(), on="pl_name")
+    rows = _to_records(merged, n=len(merged))
+    return {"explore": {**q, "total": total}, "listing": rows, "last_kind": "explore",
+            "trace": _step(state, f"explore → {total} cumplen, se muestran {len(rows)}")}
+
+
+def explore_report(state: State) -> State:
+    """Redacta la lectura de la lista con el LLM."""
+    q, rows = state["explore"], state.get("listing", [])
+    listing = _format_listing(rows, q.get("sort_by"))
+    prompt = EXPLORE.format(question=state["question"], filters=describe(q["conditions"]),
+                            order=_order_text(q), total=q["total"], shown=len(rows), listing=listing)
+    try:
+        answer, step = _call_llm(prompt), "explore_report → respuesta generada"
+    except llm.LLMError:
+        answer = (f"No pude redactar la respuesta (falló el modelo de lenguaje), pero la búsqueda "
+                  f"está hecha: {q['total']} planetas cumplen. Los primeros:\n\n{listing}")
+        step = "explore_report → plantilla (falló el LLM)"
+    return {"answer": answer, "trace": _step(state, step)}
+
+
+def no_matches(state: State) -> State:
+    """Nadie cumple la búsqueda. Plantilla: no hay nada que redactar."""
+    q = state["explore"]
+    return {"answer": (f"Ningún planeta del catálogo cumple esa búsqueda ({describe(q['conditions'])}). "
+                       "Probá con un rango más amplio o con una condición menos."),
+            "trace": _step(state, "no_matches → 0 planetas")}
+
+
 def followup(state: State) -> State:
     """Responde sobre resultados que ya están en el estado."""
+    if state.get("last_kind") == "explore" and state.get("listing"):
+        q = state["explore"]
+        context = (f"Última búsqueda: {describe(q['conditions'])}; orden: {_order_text(q)}; "
+                   f"{q.get('total')} cumplen.\n" + _format_listing(state["listing"], q.get("sort_by")))
+        try:
+            answer = _call_llm(FOLLOWUP.format(results=context, question=state["question"]))
+        except llm.LLMError:
+            answer = ("No pude redactar la respuesta ahora (falló el modelo de lenguaje). "
+                      "Esta es la última búsqueda:\n\n" + context)
+        return {"answer": answer, "trace": _step(state, "followup → respuesta sobre la última búsqueda")}
+
     scored = state.get("results")
     if not scored:
         return {
@@ -531,6 +682,8 @@ def after_route(state: State) -> str:
         return "kb_search"
     elif intent == "analysis":
         return "parse_filters"
+    elif intent == "explore":
+        return "parse_query"
     elif intent == "followup":
         return "followup"
     else:
@@ -539,6 +692,14 @@ def after_route(state: State) -> str:
 
 def after_parse(state: State) -> str:
     return "cant_filter" if state.get("filters_failed") else "query"
+
+
+def after_parse_query(state: State) -> str:
+    return "cant_filter" if state.get("filters_failed") else "explore"
+
+
+def after_explore(state: State) -> str:
+    return "explore_report" if state.get("listing") else "no_matches"
 
 
 def after_query(state: State) -> str:
@@ -575,6 +736,10 @@ def build_graph(checkpointer=None):
     g.add_node("observability", observability)
     g.add_node("report", report)
     g.add_node("followup", followup)
+    g.add_node("parse_query", parse_query)
+    g.add_node("explore", explore)
+    g.add_node("explore_report", explore_report)
+    g.add_node("no_matches", no_matches)
     g.add_node("ask_user", ask_user)
     g.add_node("cant_filter", cant_filter)
     g.add_node("insufficient", insufficient)
@@ -597,6 +762,12 @@ def build_graph(checkpointer=None):
     g.add_edge("report", END)
 
     # Caminos directos al final
+    # explorar: traducir → consultar → redactar (o avisar que no hay nada)
+    g.add_conditional_edges("parse_query", after_parse_query)
+    g.add_conditional_edges("explore", after_explore)
+    g.add_edge("explore_report", END)
+    g.add_edge("no_matches", END)
+
     g.add_edge("greeting", END)
     g.add_edge("followup", END)
     g.add_edge("ask_user", END)
@@ -631,14 +802,15 @@ _analysis_graph = build_analysis_graph()
 # Lo que un análisis deja en el estado de la conversación. /analyze lo
 # escribe en el thread para que un seguimiento hable del análisis editado.
 ANALYSIS_KEYS = ("filters", "subset_size", "attempts", "relaxed", "results",
-                 "suspects", "recommendations", "comparable")
+                 "suspects", "recommendations", "comparable", "last_kind")
 
 
 def run_analysis(filters: list[dict]) -> State:
     """Análisis con filtros explícitos, sin LLM."""
     conditions = [c.model_dump() for c in FilterSpec(conditions=filters).conditions]
     initial: State = {"filters": conditions, "attempts": 0, "relaxed": [], "results": [],
-                      "suspects": [], "recommendations": [], "answer": "", "trace": []}
+                      "suspects": [], "recommendations": [], "last_kind": "analysis",
+                      "answer": "", "trace": []}
     return _analysis_graph.invoke(initial)
 
 

@@ -74,12 +74,24 @@ class Analysis(BaseModel):
     comparable: dict[str, int] = Field(default_factory=dict)
 
 
+class Exploration(BaseModel):
+    """Una búsqueda en el catálogo: filtros, orden y la lista. Cada fila
+    tiene la misma forma que un resultado de análisis (rareza frente al
+    catálogo, calidad, JWST), así la interfaz usa la misma ficha."""
+    filters: list[dict[str, Any]]
+    sort_by: str | None
+    descending: bool
+    total: int
+    rows: list[dict[str, Any]]
+
+
 class ChatResponse(BaseModel):
     answer: str
     trace: list[str]
     thread_id: str
     intent: str | None = None
     analysis: Analysis | None = None
+    exploration: Exploration | None = None
 
 
 def _analysis(state: dict) -> Analysis | None:
@@ -102,6 +114,17 @@ def _analysis(state: dict) -> Analysis | None:
         recommendations=state.get("recommendations", []) if scored else [],
         comparable=state.get("comparable") or {},
     )
+
+
+def _exploration(state: dict) -> Exploration | None:
+    """Solo si este turno exploró: igual que con el análisis, el
+    checkpointer conserva la lista anterior y un seguimiento no la repite."""
+    if not any(step.startswith("explore →") for step in state.get("trace", [])):
+        return None
+    q = state.get("explore") or {}
+    return Exploration(filters=q.get("conditions", []), sort_by=q.get("sort_by"),
+                       descending=q.get("descending", True), total=q.get("total", 0),
+                       rows=state.get("listing", []))
 
 
 def _population() -> dict:
@@ -129,9 +152,10 @@ def _population() -> dict:
     # que el grafo: la portada hace brillar a los raros y eso tiene que salir
     # del cálculo, no de una lista elegida a mano. Los sospechosos van sin
     # rareza: un dato roto no es un mundo raro.
-    from odd_worlds.catalog.anomaly import analyze
-    scored = analyze(df).reindex(df.index)
-    suspect = scored["quality_status"].eq("sospechoso")
+    # Es la misma rareza que usa una exploración del grafo, calculada una vez.
+    from odd_worlds.agent.graph import global_scores
+    scored = global_scores().reindex(df["pl_name"])
+    suspect = scored["quality_status"].eq("sospechoso").to_numpy()
     rarity = scored["anomaly_score"].where(~suspect)
     # Ya observado = alguna observación del JWST aprobada, con las mismas
     # columnas que usa el grafo para descartar recomendaciones.
@@ -204,6 +228,7 @@ def create_app(graph=None) -> FastAPI:
             thread_id=thread_id,
             intent=result.get("intent"),
             analysis=_analysis(result),
+            exploration=_exploration(result),
         )
 
     @app.post("/analyze", response_model=ChatResponse)

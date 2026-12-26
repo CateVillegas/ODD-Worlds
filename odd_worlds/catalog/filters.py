@@ -30,6 +30,11 @@ NUMERIC = {
     "pl_eqt": "temperatura de equilibrio en kelvin",
     "pl_orbeccen": "excentricidad orbital (0 = circular)",
     "st_teff": "temperatura de la estrella en kelvin",
+    # Para explorar y priorizar observaciones: con qué se elige un objetivo.
+    "pl_tsm": "TSM, métrica de espectroscopía de transmisión (Kempton+2018); más alto = mejor objetivo",
+    "pl_esm": "ESM, métrica de espectroscopía de emisión (Kempton+2018); más alto = mejor objetivo",
+    "sy_kmag": "brillo de la estrella en banda K (magnitud: más bajo = más brillante)",
+    "disc_year": "año de descubrimiento",
 }
 
 # Valores tal como aparecen en PSCompPars.
@@ -41,7 +46,8 @@ DISCOVERY_METHODS = (
 )
 
 Column = Literal["pl_orbper", "pl_rade", "pl_bmasse", "pl_dens", "pl_eqt",
-                 "pl_orbeccen", "st_teff", "discoverymethod"]
+                 "pl_orbeccen", "st_teff", "pl_tsm", "pl_esm", "sy_kmag", "disc_year",
+                 "discoverymethod"]
 
 
 class Condition(BaseModel):

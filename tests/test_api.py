@@ -149,3 +149,25 @@ def test_poblacion_dice_cuales_son_dudosos_y_cuales_ya_mira_el_jwst(catalog):
     assert body["jwst"][names.index(catalog.pl_name.iloc[1])] is True
     assert body["jwst"][names.index(catalog.pl_name.iloc[2])] is False
     assert body["suspect"][names.index(catalog.pl_name.iloc[2])] is False
+
+
+def test_exploracion_devuelve_la_lista_y_no_un_analisis():
+    # "Los más fríos" es una lista ordenada, no un análisis de rareza: la
+    # interfaz la muestra como tabla y no tiene que inventar un "analizados".
+    state = {"answer": "El más frío es X b.", "intent": "explore",
+             "trace": ["route → explore (conf=0.90)", "parse_query → ninguno", "explore → 300 cumplen, se muestran 10",
+                       "explore_report → respuesta generada"],
+             "explore": {"conditions": [], "sort_by": "pl_eqt", "descending": False, "limit": 10, "total": 300},
+             "listing": [{**_RESULT, "pl_eqt": 40.0}]}
+    body = _client(_StateGraph(state)).post("/chat", json={"message": "los más fríos"}).json()
+    assert body["analysis"] is None
+    e = body["exploration"]
+    assert e["sort_by"] == "pl_eqt" and e["descending"] is False and e["total"] == 300
+    assert e["rows"][0]["pl_eqt"] == 40.0
+
+
+def test_seguimiento_no_repite_la_exploracion_anterior():
+    state = {"answer": "…", "intent": "followup", "trace": ["followup → respuesta sobre la última búsqueda"],
+             "explore": {"conditions": [], "sort_by": "pl_eqt", "descending": False, "limit": 10, "total": 300},
+             "listing": [_RESULT]}
+    assert _client(_StateGraph(state)).post("/chat", json={"message": "y?"}).json()["exploration"] is None

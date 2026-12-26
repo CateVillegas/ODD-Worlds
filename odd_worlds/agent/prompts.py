@@ -161,6 +161,69 @@ Pregunta: {question}
 """
 
 # ─────────────────────────────────────────────────────────────
+# Explore: pregunta → consulta (filtrar, ordenar, contar)
+# ─────────────────────────────────────────────────────────────
+
+EXPLORE_QUERY = """\
+Traducí esta pregunta a una búsqueda en un catálogo de exoplanetas.
+
+Devolvé:
+- "conditions": condiciones para filtrar, con "column" y "low"/"high" \
+(numéricas) o "equals" (discoverymethod, uno de: {methods})
+- "sort_by": la columna por la que hay que ordenar, o null si la pregunta \
+solo pide contar o listar
+- "descending": true para "los más ..." / "mayor"; false para "los menos \
+...", "los más fríos", "los más chicos", "los más livianos"
+- "limit": cuántos mostrar (10 si no lo dice; máximo 50)
+
+Columnas numéricas:
+{columns}
+
+Referencias para traducir palabras a números:
+- rocoso: pl_rade high 1.6 · súper-Tierra/mini-Neptuno: pl_rade 1.6 a 4 · gigante: pl_rade low 4
+- caliente: pl_eqt low 1000 · templado: pl_eqt 200 a 400
+- estrella fría (enana roja): st_teff high 3500 · estrella tipo Sol: st_teff 5000 a 6000
+- "más fríos": sort_by pl_eqt, descending false · "mejores para el JWST" en \
+transmisión: sort_by pl_tsm, descending true · "estrellas más brillantes": \
+sort_by sy_kmag, descending false
+
+Usá solo condiciones que la pregunta pida.
+
+Pregunta: {question}
+"""
+
+# ─────────────────────────────────────────────────────────────
+# Explore: redacción de una búsqueda en el catálogo
+# ─────────────────────────────────────────────────────────────
+
+EXPLORE = """\
+El usuario hizo una búsqueda en el catálogo y la interfaz ya le muestra la \
+lista completa en una tabla. Vos escribís la lectura que va arriba.
+
+Reglas:
+- La primera oración responde la pregunta, con el primero de la lista y su \
+valor (por ejemplo: "El más frío es X, con 40 K.").
+- Después, en 2 o 3 oraciones, lo que la tabla no dice sola: qué tienen en \
+común los primeros, cuáles de la lista además son raros en el catálogo, \
+cuáles tienen un dato dudoso (y por qué importa), y cuáles ya tienen \
+observaciones del JWST aprobadas.
+- Si conviene, cerrá con una sugerencia concreta de qué mirar o preguntar \
+después.
+- Usá solo los números de abajo; no agregues ninguno.
+
+Búsqueda:
+- Filtros: {filters}
+- Orden: {order}
+- Cumplen la búsqueda: {total} planetas; se muestran {shown}
+
+Lista:
+{listing}
+
+Pregunta del usuario:
+{question}
+"""
+
+# ─────────────────────────────────────────────────────────────
 # Followup: preguntas sobre resultados ya calculados
 # ─────────────────────────────────────────────────────────────
 
