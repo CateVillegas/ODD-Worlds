@@ -25,7 +25,9 @@ export const FILTERABLE = {
 // Cómo se dice el orden de una búsqueda ("temperatura, de menor a mayor").
 export function orderText(q) {
   if (!q.sort_by) return "sin orden"
-  const label = (FILTERABLE[q.sort_by]?.label ?? q.sort_by).toLowerCase()
+  const raw = FILTERABLE[q.sort_by]?.label ?? q.sort_by
+  // Solo la inicial, y no en siglas: "Temperatura" → "temperatura", "TSM" queda.
+  const label = /^[A-ZÁÉÍÓÚ][a-záéíóúñ]/.test(raw) ? raw[0].toLowerCase() + raw.slice(1) : raw
   return `${label}, de ${q.descending ? "mayor a menor" : "menor a mayor"}`
 }
 

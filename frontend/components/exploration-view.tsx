@@ -86,7 +86,7 @@ export function ExplorationView({
             {sort_by ? `Por ${orderText(exploration)}. ` : ""}Elegí uno para ver su ficha al costado.
           </p>
           <div className="table-wrap">
-            <table className="results">
+            <table className="results explore">
               <thead>
                 <tr>
                   <th>#</th>
@@ -97,7 +97,6 @@ export function ExplorationView({
                       {VARS[c].label}
                     </th>
                   ))}
-                  <th>Marcas</th>
                 </tr>
               </thead>
               <tbody>
@@ -116,6 +115,16 @@ export function ExplorationView({
                       <span className="host">
                         {methodLabel(r.discoverymethod)} · {r.disc_year}
                       </span>
+                      {/* Las tres marcas del producto, con forma y palabra:
+                          no dependen solo del color. Van bajo el nombre, como
+                          las etiquetas en la tabla del análisis. */}
+                      {(isRare(r) || r.quality_status === "sospechoso" || r.jwst_obs > 0) && (
+                        <span className="marks-in">
+                          {isRare(r) && <span className="mark-rare">◆ raro</span>}
+                          {r.quality_status === "sospechoso" && <QualityBadge status="sospechoso" title={r.quality_flag} />}
+                          {r.jwst_obs > 0 && <span className="jwst">JWST {r.jwst_obs} aprob.</span>}
+                        </span>
+                      )}
                     </td>
                     {sort_by && <td className="r sorted">{fmtCol(sort_by, r[sort_by] as number | null)}</td>}
                     {context.map((c) => (
@@ -123,15 +132,6 @@ export function ExplorationView({
                         {fmtCol(c, r[c] as number | null)}
                       </td>
                     ))}
-                    <td className="marks">
-                      {/* Las tres marcas del producto, con forma y palabra:
-                          no dependen solo del color. */}
-                      <span className="marks-in">
-                        {isRare(r) && <span className="mark-rare">◆ raro</span>}
-                        {r.quality_status === "sospechoso" && <QualityBadge status="sospechoso" title={r.quality_flag} />}
-                        {r.jwst_obs > 0 && <span className="jwst">JWST {r.jwst_obs} aprob.</span>}
-                      </span>
-                    </td>
                   </tr>
                 ))}
               </tbody>

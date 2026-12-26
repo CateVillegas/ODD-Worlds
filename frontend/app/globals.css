@@ -368,7 +368,7 @@ a:hover { text-decoration-color: var(--cyan); }
 /* Exploración: la columna por la que se ordenó, resaltada; marcas con forma y palabra. */
 .results th.sorted { color: var(--gold); }
 .results td.sorted { font: 600 14px var(--mono); color: var(--ivory); }
-.results .marks-in { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.results .marks-in { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-family: var(--sans); }
 .mark-rare { font: 600 12px var(--sans); color: var(--signal); white-space: nowrap; }
 .section .sec-n { font: 500 13px var(--mono); color: var(--gold); letter-spacing: 0.1em; margin-right: 14px; vertical-align: 0.35em; }
 .analysis .section { border-top: 1px solid var(--line); padding-top: 26px; margin-top: 38px; }
@@ -390,6 +390,8 @@ a:hover { text-decoration-color: var(--cyan); }
 
 .table-wrap { overflow-x: auto; }
 table.results { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 720px; }
+/* La búsqueda tiene menos columnas: entra en el ancho de la columna principal. */
+table.results.explore { min-width: 0; }
 .results thead th { text-align: left; font: 600 10.5px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); border-bottom: 1px solid var(--line-2); padding: 10px 10px 8px 0; white-space: nowrap; }
 .results td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .results .r { text-align: right; font-variant-numeric: tabular-nums; }

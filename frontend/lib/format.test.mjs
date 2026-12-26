@@ -89,6 +89,8 @@ test("una búsqueda se describe en castellano: el orden y cada valor con su unid
   const { orderText, fmtCol, FILTERABLE } = await import("./format.mjs")
   assert.equal(orderText({ sort_by: "pl_eqt", descending: false }), "temperatura, de menor a mayor")
   assert.equal(orderText({ sort_by: null, descending: true }), "sin orden")
+  // Las siglas no se pasan a minúscula: "TSM", no "tsm".
+  assert.equal(orderText({ sort_by: "pl_tsm", descending: true }), "TSM, de mayor a menor")
   // El año no lleva separador de miles: 2017, no 2.017.
   assert.equal(fmtCol("disc_year", 2017), "2017")
   assert.equal(fmtCol("pl_eqt", 40.4), "40 K")
