@@ -59,7 +59,7 @@ flowchart TD
 
 Dirección visual "Noche estrellada": la mística del cielo nocturno con un toque de fantasía, pero con los datos de verdad. La portada es la herramienta (el buscador sobre arte de NASA/JPL y, más abajo, una galaxia 3D donde cada punto es un planeta del catálogo y los más raros brillan en rosa); la marca es un astrolabio con un solo planeta fuera de su órbita; las explicaciones viven en una barra lateral. "La historia" cuenta el producto en seis capítulos con scroll, sobre arte de NASA/JPL y fotos del JWST con su crédito. Reglas en [`frontend/DESIGN.md`](frontend/DESIGN.md).
 
-![Portada: el sistema K2-138, el buscador, ejemplos y cifras reales del catálogo](docs/img/inicio.png)
+![Portada: los Acantilados Cósmicos del JWST, el buscador, ejemplos y cifras reales del catálogo](docs/img/inicio.png)
 
 ![Ideas para preguntar: analizar, entender y repreguntar, con preguntas que se tocan](docs/img/ideas.png)
 

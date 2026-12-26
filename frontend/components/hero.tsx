@@ -86,7 +86,7 @@ export function Hero({
             fondo con texto encima: así nada se pisa, mida lo que mida la
             pantalla. */}
         <div className="home-art" aria-hidden="true">
-          <img src="/art/k2-138.webp" alt="" />
+          <img src="/art/acantilados-carina.webp" alt="" />
         </div>
         <div className="home-copy">
           <span className="eyebrow gold">Exoplanetas confirmados · NASA</span>
@@ -128,7 +128,7 @@ export function Hero({
             </div>
           </dl>
         </div>
-        <p className="credit">Sistema K2-138 (ilustración) · NASA/JPL-Caltech/R. Hurt (IPAC)</p>
+        <p className="credit">Acantilados Cósmicos, nebulosa de Carina (foto del JWST) · NASA, ESA, CSA, STScI</p>
       </section>
 
       {/* II. El mapa: los datos de verdad, para ver qué busca el producto. */}

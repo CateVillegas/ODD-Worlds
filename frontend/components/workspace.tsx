@@ -160,7 +160,7 @@ export function Workspace() {
         {/* Cabecera de la sesión: el mismo cielo de la portada, tenue, para
             que seguir preguntando no se sienta como cambiar de sitio. */}
         <header className="session-head">
-          <img src="/art/k2-138.webp" alt="" />
+          <img src="/art/acantilados-carina.webp" alt="" />
           <div className="session-copy">
             <span className="eyebrow gold">Bitácora de observación</span>
             <h1>
@@ -171,7 +171,7 @@ export function Workspace() {
               {analyses > 0 && <> · {analyses} {analyses === 1 ? "análisis" : "análisis"} del catálogo</>}
             </p>
           </div>
-          <p className="credit">Sistema K2-138 (ilustración) · NASA/JPL-Caltech/R. Hurt (IPAC)</p>
+          <p className="credit">Acantilados Cósmicos, nebulosa de Carina (foto del JWST) · NASA, ESA, CSA, STScI</p>
         </header>
         <div className="searchbar">
           <SearchBox
