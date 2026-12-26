@@ -98,3 +98,14 @@ def fake_llm(monkeypatch):
     monkeypatch.setattr(llm, "call_text", fake.call_text)
     monkeypatch.setattr(llm, "call_structured", fake.call_structured)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def _kb_vacia(monkeypatch):
+    """El informe y la exploración buscan contexto en la KB. En los tests no
+    se carga el modelo de embeddings: la búsqueda devuelve nada, salvo que el
+    test la reemplace por fragmentos propios."""
+    from odd_worlds.agent import graph
+
+    monkeypatch.setattr(graph, "kb_search", lambda q, k=5: pd.DataFrame(
+        columns=["source", "section", "url", "text"]))

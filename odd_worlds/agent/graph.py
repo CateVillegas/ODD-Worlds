@@ -111,6 +111,19 @@ def _sources(hits: pd.DataFrame) -> list[str]:
     return out
 
 
+def _reference(question: str, k: int = 3) -> str:
+    """Material de la KB para que una lectura de datos pueda explicar (qué
+    es una enana marrón, por qué importa el TSM) sin sacarlo de la memoria
+    del modelo. La búsqueda es local y no gasta llamadas. Si la KB no está
+    construida, la lectura sale igual, sin material: no es motivo para que
+    falle un análisis que ya está hecho."""
+    try:
+        hits = kb_search(question, k=k)
+    except Exception:  # índice ausente o roto: se sigue sin contexto
+        return "(sin material de referencia)"
+    return _format_kb_hits(hits) if len(hits) else "(sin material de referencia)"
+
+
 def _step(state: State, msg: str) -> list[str]:
     """Traza nueva con un paso más. No se muta la lista del estado: los
     nodos de LangGraph deben devolver updates, no modificar su entrada.
@@ -450,6 +463,8 @@ def report(state: State) -> State:
         scored=_format_scored(scored),
         suspects=_format_suspects(state.get("suspects", [])),
         recommendations=_format_recommendations(state.get("recommendations", [])),
+        observed_top=sum((r.get("jwst_obs") or 0) > 0 for r in scored[:10]),
+        kb_hits=_reference(state["question"]),
     )
     try:
         answer, step = _call_llm(prompt), "report → respuesta generada"
@@ -553,7 +568,8 @@ def explore_report(state: State) -> State:
     q, rows = state["explore"], state.get("listing", [])
     listing = _format_listing(rows, q.get("sort_by"))
     prompt = EXPLORE.format(question=state["question"], filters=describe(q["conditions"]),
-                            order=_order_text(q), total=q["total"], shown=len(rows), listing=listing)
+                            order=_order_text(q), total=q["total"], shown=len(rows), listing=listing,
+                            kb_hits=_reference(state["question"]))
     try:
         answer, step = _call_llm(prompt), "explore_report → respuesta generada"
     except llm.LLMError:
