@@ -82,3 +82,15 @@ def test_consulta_ilegible_pide_reformular(catalog, fake_llm):
     fake_llm.filters = "esto no es json"
     r = build_graph().invoke({"question": "x", "trace": []})
     assert "cant_filter" in r["trace"][-1]
+
+
+def test_la_lista_dice_explicitamente_quien_no_llega_a_raro():
+    # Con "percentil 97" a secas, ORBIT dijo que dos planetas "se destacan
+    # por su rareza" mientras la pantalla mostraba 0 raros (el corte es 98).
+    from odd_worlds.agent.graph import _format_listing
+
+    rows = [{"pl_name": "A b", "anomaly_score": 0.97, "quality_status": "ok", "jwst_obs": 0},
+            {"pl_name": "B b", "anomaly_score": 0.99, "quality_status": "ok", "jwst_obs": 0}]
+    txt = _format_listing(rows, None)
+    assert "A b" in txt and "no es raro" in txt.split("\n")[0]
+    assert "es raro" in txt.split("\n")[1] and "no es raro" not in txt.split("\n")[1]

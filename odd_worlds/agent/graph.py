@@ -582,7 +582,11 @@ def _format_listing(rows: list[dict], sort_by: str | None) -> str:
         elif score is None:
             rare = "sin rareza calculada (le faltan medidas para compararlo)"
         else:
-            rare = f"rareza en el catálogo: percentil {100 * score:.0f}" + (" (raro)" if score >= RARE_PERCENTILE else "")
+            # Dicho sin ambigüedad: con "percentil 97" a secas, el modelo lo
+            # llamaba raro aunque la interfaz (corte en 98) mostrara que no.
+            pct = f"percentil {100 * score:.0f} del catálogo"
+            rare = (f"es raro ({pct})" if score >= RARE_PERCENTILE
+                    else f"no es raro ({pct}; raro es desde el percentil {100 * RARE_PERCENTILE:.0f})")
         jwst = (f"JWST: {r['jwst_obs']} observaciones aprobadas" if r.get("jwst_obs")
                 else "JWST: sin observaciones aprobadas")
         method = METHOD_ES.get(r.get("discoverymethod"), r.get("discoverymethod") or "método desconocido")
