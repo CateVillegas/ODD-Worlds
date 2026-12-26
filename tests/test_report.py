@@ -37,3 +37,17 @@ def test_informe_y_seguimiento_conocen_a_los_sospechosos(catalog, fake_llm):
     fake_llm.intent = "followup"
     g.invoke({"question": "¿y los que descartaste?", "trace": []}, cfg)
     assert nombre in fake_llm.prompts[-1]
+
+
+def test_los_sospechosos_se_cuentan_todos_aunque_se_muestren_diez(catalog, fake_llm):
+    # Se guardan los 10 más raros para mostrarlos, pero el informe y la
+    # interfaz decían "10 apartados" cuando eran 39: contaban la lista
+    # recortada en vez del total.
+    from odd_worlds.agent.graph import MAX_SUSPECTS
+
+    catalog.loc[catalog.index[:MAX_SUSPECTS + 5], "pl_controv_flag"] = 1
+    fake_llm.filters = json.dumps({"conditions": []})
+    r = build_graph().invoke({"question": "buscame raros", "trace": []})
+    assert len(r["suspects"]) == MAX_SUSPECTS
+    assert r["n_suspects"] == MAX_SUSPECTS + 5
+    assert f"Sospechosos apartados: {MAX_SUSPECTS + 5} en total" in fake_llm.prompts[-1]

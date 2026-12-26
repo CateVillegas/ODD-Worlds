@@ -73,6 +73,7 @@ class State(TypedDict, total=False):
     relaxed: list[str]
     results: list[dict]
     suspects: list[dict]
+    n_suspects: int  # todos los apartados; suspects guarda solo los más raros
     comparable: dict
     recommendations: list[dict]
     filters_failed: bool
@@ -427,7 +428,7 @@ def score(state: State) -> State:
     comparable["sin_comparables"] = int(scored["anomaly_score"].isna().sum())
     scored = scored[scored["anomaly_score"].notna()]
     if scored.empty:
-        return {"results": [], "suspects": [], "comparable": comparable,
+        return {"results": [], "suspects": [], "n_suspects": 0, "comparable": comparable,
                 "trace": _step(state, "score → ningún grupo de 100 comparables")}
 
     # Un dato roto (densidad imposible, error enorme) es lo más "raro" que
@@ -440,6 +441,7 @@ def score(state: State) -> State:
     n_combo = (clean.head(10)["anomaly_type"] == "combinación").sum()
     return {"results": _to_records(clean),
             "suspects": _to_records(suspects, MAX_SUSPECTS),
+            "n_suspects": len(suspects),
             "comparable": comparable,
             "trace": _step(state, f"score → top 10: {n_flagged} no-ok, {n_combo} combinación; "
                                   f"{len(suspects)} sospechosos aparte; comparados: {comparable}")}
@@ -511,6 +513,7 @@ def report(state: State) -> State:
         suspects=_format_suspects(state.get("suspects", [])),
         recommendations=_format_recommendations(state.get("recommendations", [])),
         observed_top=sum((r.get("jwst_obs") or 0) > 0 for r in scored[:10]),
+        n_suspects=state.get("n_suspects", len(state.get("suspects", []))),
         kb_hits=_reference(state["question"]),
         history=_history(state),
     )
@@ -893,7 +896,7 @@ _analysis_graph = build_analysis_graph()
 # Lo que un análisis deja en el estado de la conversación. /analyze lo
 # escribe en el thread para que un seguimiento hable del análisis editado.
 ANALYSIS_KEYS = ("filters", "subset_size", "attempts", "relaxed", "results",
-                 "suspects", "recommendations", "comparable", "last_kind")
+                 "suspects", "n_suspects", "recommendations", "comparable", "last_kind")
 
 
 def run_analysis(filters: list[dict]) -> State:

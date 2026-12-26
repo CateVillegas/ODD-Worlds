@@ -69,6 +69,8 @@ class Analysis(BaseModel):
     relaxed: list[str]
     results: list[dict[str, Any]]
     suspects: list[dict[str, Any]]
+    # Cuántos se apartaron en total: suspects trae solo los más raros.
+    suspects_total: int = 0
     recommendations: list[dict[str, Any]]
     # Cuántos planetas se compararon en cada grupo de variables medidas.
     comparable: dict[str, int] = Field(default_factory=dict)
@@ -111,6 +113,7 @@ def _analysis(state: dict) -> Analysis | None:
         relaxed=state.get("relaxed", []),
         results=state.get("results", []) if scored else [],
         suspects=state.get("suspects", []) if scored else [],
+        suspects_total=state.get("n_suspects", len(state.get("suspects", []))) if scored else 0,
         recommendations=state.get("recommendations", []) if scored else [],
         comparable=state.get("comparable") or {},
     )

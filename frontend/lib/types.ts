@@ -12,7 +12,9 @@ export type Result = {
   hostname?: string | null
   discoverymethod?: string | null
   disc_year?: number | null
-  anomaly_score: number // percentil de rareza entre comparables, 0 a 1
+  // percentil de rareza entre comparables, 0 a 1; null en una exploración si
+  // al planeta le faltan medidas para compararlo con el resto
+  anomaly_score: number | null
   compared_on?: "completo" | "sin_masa" | "sin_radio" | null
   anomaly_type: string
   tags?: string[]
@@ -44,8 +46,19 @@ export type Analysis = {
   relaxed: string[]
   results: Result[]
   suspects: Result[]
+  suspects_total?: number // todos los apartados; suspects trae los más raros
   recommendations: Recommendation[]
   comparable?: Record<string, number>
+}
+
+// Una búsqueda en el catálogo ("los más fríos"): filtros, orden y la lista.
+// Las filas tienen la forma de un resultado, con la rareza frente al catálogo.
+export type Exploration = {
+  filters: Condition[]
+  sort_by: string | null
+  descending: boolean
+  total: number
+  rows: Result[]
 }
 
 export type ChatResponse = {
@@ -54,6 +67,7 @@ export type ChatResponse = {
   thread_id: string
   intent: string | null
   analysis: Analysis | null
+  exploration?: Exploration | null
 }
 
 export type Population = {
@@ -74,5 +88,6 @@ export type Turn = {
   answer?: string
   intent?: string | null
   analysis?: Analysis | null
+  exploration?: Exploration | null
   error?: string
 }

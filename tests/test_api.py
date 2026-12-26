@@ -171,3 +171,12 @@ def test_seguimiento_no_repite_la_exploracion_anterior():
              "explore": {"conditions": [], "sort_by": "pl_eqt", "descending": False, "limit": 10, "total": 300},
              "listing": [_RESULT]}
     assert _client(_StateGraph(state)).post("/chat", json={"message": "y?"}).json()["exploration"] is None
+
+
+def test_el_analisis_dice_cuantos_sospechosos_hubo_en_total():
+    state = {"answer": "x", "intent": "analysis",
+             "trace": ["query → 120 planetas", "score → …", "observability → 0 recomendados"],
+             "filters": [], "subset_size": 120, "relaxed": [], "results": [_RESULT],
+             "suspects": [_RESULT] * 10, "n_suspects": 39, "recommendations": []}
+    a = _client(_StateGraph(state)).post("/chat", json={"message": "x"}).json()["analysis"]
+    assert a["suspects_total"] == 39 and len(a["suspects"]) == 10

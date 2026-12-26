@@ -5,7 +5,7 @@ import type { Analysis, Condition, Population, Result } from "@/lib/types"
 import { QUALITY, VARS, describeCondition, drivers, fmt, methodLabel, toCSV } from "@/lib/format.mjs"
 import { AnswerText } from "@/components/answer-text"
 import { FilterEditor } from "@/components/filter-editor"
-import { splitLead } from "@/lib/lead.mjs"
+import { Reading } from "@/components/reading"
 import { PlanetCard } from "@/components/planet-card"
 
 // Con "valor calculado" se dice cuál: es lo que define en qué se comparó.
@@ -23,7 +23,7 @@ export function QualityBadge({ status, title, lens }: { status: string; title?: 
 
 // Percentil de rareza entre los planetas comparables: "99,6" = más raro que
 // el 99,6% de los que se compararon en las mismas variables.
-export const rarity = (score: number) => fmt(score * 100, 1)
+export const rarity = (score: number | null) => (score == null ? "—" : fmt(score * 100, 1))
 
 function Drivers({ row }: { row: Result }) {
   if (row.anomaly_type === "combinación")
@@ -81,9 +81,10 @@ export function AnalysisView({
 }) {
   const [selected, setSelected] = useState(analysis.results[0]?.pl_name ?? null)
   const [editing, setEditing] = useState(false)
-  const [fullText, setFullText] = useState(false)
   const cardRef = useRef<HTMLElement>(null)
   const recNames = new Set(analysis.recommendations.map((r) => r.pl_name))
+  // Total de apartados: la lista trae solo los más raros (hasta 10).
+  const nSuspects = analysis.suspects_total ?? analysis.suspects.length
   const total = population?.pl_name.length
 
   function select(name: string) {
@@ -135,31 +136,12 @@ export function AnalysisView({
             <dt>para observar</dt>
           </div>
           <div>
-            <dd>{analysis.suspects.length}</dd>
+            <dd>{nSuspects}</dd>
             <dt>apartados por dato dudoso</dt>
           </div>
         </>
       )}
     </dl>
-  )
-  const { lead, rest } = splitLead(answer)
-  // La lectura del modelo: primero dos oraciones, el resto a un clic.
-  const reading = answer && (
-    <div className="reading">
-      <p className="lead">{lead}</p>
-      {rest && (
-        <>
-          {fullText && (
-            <div className="prose">
-              <AnswerText text={rest} />
-            </div>
-          )}
-          <button className="linkgold more" onClick={() => setFullText(!fullText)} aria-expanded={fullText}>
-            {fullText ? "Leer menos" : "Leer la lectura completa"}
-          </button>
-        </>
-      )}
-    </div>
   )
   const relaxed = analysis.relaxed.length > 0 && (
     <p className="relaxed">Aflojé filtros para llegar al mínimo: {analysis.relaxed.join(" · ")}</p>
@@ -188,7 +170,7 @@ export function AnalysisView({
       <div className="analysis">
         <div className="analysis-main">
           {/* Con filtros editados no hay lectura redactada: no se llamó al modelo. */}
-          {reading}
+          <Reading text={answer} />
 
           {/* Cada sección dice en una línea qué es; el método queda plegado
               para quien lo quiera, en vez de un párrafo técnico de entrada. */}
@@ -314,7 +296,8 @@ export function AnalysisView({
             <section className="suspects">
               <details>
                 <summary>
-                  {analysis.suspects.length} apartados por dato dudoso{" "}
+                  {nSuspects} apartados por dato dudoso
+                  {nSuspects > analysis.suspects.length ? ` (acá, los ${analysis.suspects.length} más raros)` : ""}{" "}
                   <span className="muted">— muy raros, pero probablemente por un error de medición</span>
                 </summary>
                 <ul>

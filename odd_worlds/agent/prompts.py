@@ -152,7 +152,7 @@ Contexto del análisis:
 Resultados (sin sospechosos, ordenados por percentil de rareza entre planetas comparables):
 {scored}
 
-Sospechosos apartados (los más raros entre ellos, con el motivo):
+Sospechosos apartados: {n_suspects} en total. Los más raros entre ellos, con el motivo:
 {suspects}
 
 Recomendados para observar (raros, no sospechosos, sin observaciones JWST \
