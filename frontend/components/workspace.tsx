@@ -173,24 +173,6 @@ export function Workspace() {
           </div>
           <p className="credit">Acantilados Cósmicos, nebulosa de Carina (foto del JWST) · NASA, ESA, CSA, STScI</p>
         </header>
-        <div className="searchbar">
-          <SearchBox
-            busy={busy}
-            placeholder={hasAnalysis ? "Otro grupo de planetas, o una pregunta sobre este resultado…" : "Otra pregunta, o un grupo de planetas para analizar…"}
-            onAsk={ask}
-          />
-          {hasAnalysis && !busy && (
-            <div className="hints">
-              <span className="muted">Sobre el último resultado:</span>
-              <button className="linkgold" onClick={() => ask("¿Por qué el primero es raro?")}>
-                ¿por qué el primero es raro?
-              </button>
-              <button className="linkgold" onClick={() => ask("¿Cuáles apartaste por dato dudoso y por qué?")}>
-                ¿cuáles apartaste y por qué?
-              </button>
-            </div>
-          )}
-        </div>
         <div className="log">
           {turns.map((t, i) => (
             <TurnView
@@ -205,6 +187,27 @@ export function Workspace() {
               onAnalyze={analyze}
             />
           ))}
+        </div>
+        {/* El buscador va fijo abajo, como en cualquier conversación: se escribe
+            donde termina lo último que se leyó. Las sugerencias van encima,
+            pegadas al resultado del que hablan. */}
+        <div className="composer">
+          {hasAnalysis && !busy && (
+            <div className="hints">
+              <span className="muted">Sobre el último resultado:</span>
+              <button className="linkgold" onClick={() => ask("¿Por qué el primero es raro?")}>
+                ¿por qué el primero es raro?
+              </button>
+              <button className="linkgold" onClick={() => ask("¿Cuáles apartaste por dato dudoso y por qué?")}>
+                ¿cuáles apartaste y por qué?
+              </button>
+            </div>
+          )}
+          <SearchBox
+            busy={busy}
+            placeholder={hasAnalysis ? "Otro grupo de planetas, o una pregunta sobre este resultado…" : "Otra pregunta, o un grupo de planetas para analizar…"}
+            onAsk={ask}
+          />
         </div>
       </div>
     )

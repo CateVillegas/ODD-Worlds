@@ -139,9 +139,6 @@ a:hover { text-decoration-color: var(--cyan); }
 /* Vacío, el botón queda como contorno dorado en vez de un gris apagado que
    parece roto; se vuelve marfil sólido apenas hay algo para buscar. */
 .search .btn-solid:disabled { opacity: 1; background: transparent; border-color: var(--gold-line); color: var(--gold); }
-.searchbar { position: sticky; top: 0; z-index: 20; padding: 16px 12px 22px; margin: 0 -12px;
-  /* Opaco hasta debajo de las sugerencias: lo que pasa por debajo no se lee a través. */
-  background: linear-gradient(180deg, rgba(5, 4, 26, 0.97) 0%, rgba(5, 4, 26, 0.95) 86%, rgba(5, 4, 26, 0) 100%); backdrop-filter: blur(8px); }
 .hints { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: 13px; color: var(--ink-3); }
 .chip-q {
   font: 500 13px var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--line-2);
@@ -275,13 +272,17 @@ a:hover { text-decoration-color: var(--cyan); }
 .session-copy h1 em { font-style: italic; color: #ffc9df; }
 .session-meta { font: 12px var(--mono); color: var(--ink-2); letter-spacing: 0.04em; }
 .session-head .credit { right: 24px; bottom: 10px; font-size: 10px; color: rgba(238, 234, 255, 0.5); }
-.session .searchbar { margin: 0; padding: 14px 44px 18px 84px; }
-.session .search { padding: 4px 4px 4px 18px; max-width: 980px; }
+/* Barra de escritura fija abajo. Opaca y con un filete dorado arriba: se ve
+   como un lugar aparte donde escribir, no como un texto más que flota sobre
+   el resultado. */
+.composer { position: sticky; bottom: 0; z-index: 20; padding: 14px 44px 18px 84px; background: #07061f; border-top: 1px solid var(--gold-line); box-shadow: 0 -18px 40px rgba(5, 4, 26, 0.85); }
+.composer .hints { margin: 0 0 10px; }
+.session .search { padding: 4px 4px 4px 18px; max-width: 980px; background: #0c0a2c; }
 .session .search input { font-size: 15.5px; padding: 6px 0; }
 .session .search .btn-solid { padding: 9px 18px; font-size: 12.5px; }
 .session .hints { max-width: 980px; gap: 6px 18px; font-size: 12.5px; }
 /* Bitácora: una línea dorada vertical con un nodo numerado por turno */
-.log { position: relative; padding: 10px 44px 60px 84px; }
+.log { position: relative; padding: 30px 44px 60px 84px; }
 .log::before { content: ""; position: absolute; left: 60px; top: 30px; bottom: 60px; width: 1px; background: linear-gradient(180deg, var(--gold-line), rgba(227, 192, 127, 0.05)); }
 .turn { position: relative; padding: 34px 0 30px; scroll-margin-top: 110px; border-bottom: 1px solid var(--line); }
 .turn:last-child { border-bottom: 0; }
@@ -337,6 +338,24 @@ a:hover { text-decoration-color: var(--cyan); }
 .panel { background: var(--glass); border: 1px solid var(--line); border-radius: 18px; padding: 6px 20px 16px; margin-top: 22px; backdrop-filter: blur(10px); }
 .panel .section { margin-top: 14px; }
 .analysis .prose { font-size: 16px; }
+/* Resumen del análisis: cifras en serif como en la portada, con filete dorado. */
+.tally { display: flex; flex-wrap: wrap; gap: 14px 40px; margin: 22px 0 6px; }
+.tally > div { border-top: 1px solid var(--gold-line); padding-top: 10px; min-width: 120px; }
+.tally dd { font: 300 40px/1 var(--serif); color: var(--ivory); }
+.tally dt { font-size: 12.5px; color: var(--ink-3); margin-top: 6px; }
+/* La lectura: entrada corta y legible; el resto se despliega. */
+.reading { max-width: 62ch; margin-top: 22px; }
+.reading .lead { font: 400 19px/1.55 var(--sans); color: var(--ink); }
+.reading .prose { margin-top: 10px; }
+.reading .more { margin-top: 12px; font-size: 13.5px; }
+.section .sec-n { font: 500 13px var(--mono); color: var(--gold); letter-spacing: 0.1em; margin-right: 14px; vertical-align: 0.35em; }
+.analysis .section { border-top: 1px solid var(--line); padding-top: 26px; margin-top: 38px; }
+.how { margin: -6px 0 14px; font-size: 13px; color: var(--ink-3); max-width: 80ch; }
+.how summary { cursor: pointer; color: var(--gold); width: max-content; list-style: none; }
+.how summary::-webkit-details-marker { display: none; }
+.how summary::before { content: "+ "; font-family: var(--mono); }
+.how[open] summary::before { content: "− "; }
+.how p { margin-top: 6px; line-height: 1.6; }
 
 .recs { list-style: none; padding: 0; margin: 0; }
 .recs li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 96px 110px 170px; align-items: center; gap: 12px; padding: 11px 8px; border-top: 1px solid var(--line); cursor: pointer; border-radius: 10px; transition: background 0.15s; }
@@ -386,9 +405,10 @@ table.results { width: 100%; border-collapse: collapse; font-size: 13.5px; min-w
 .suspects .why { color: var(--bad); }
 
 /* ── ficha ──────────────────────────────────────────────────── */
-.ficha { position: sticky; top: 108px; margin-top: 22px; background: var(--glass); border: 1px solid var(--line); border-radius: 20px; padding: 20px 22px; max-height: calc(100vh - 128px); overflow-y: auto; backdrop-filter: blur(12px); }
+.ficha { position: sticky; top: 24px; margin-top: 22px; background: var(--glass); border: 1px solid var(--line); border-radius: 20px; padding: 20px 22px; max-height: calc(100vh - 190px); overflow-y: auto; backdrop-filter: blur(12px); scrollbar-width: thin; scrollbar-color: rgba(227, 192, 127, 0.3) transparent; }
 .ficha .eyebrow { color: var(--signal); }
 .ficha h3 { font: 400 36px/1.05 var(--serif); color: var(--ivory); margin: 2px 0 2px; }
+.ficha h3.long { font-size: 25px; line-height: 1.1; overflow-wrap: anywhere; }
 .ficha .meta { color: var(--ink-3); font-size: 13px; margin-bottom: 10px; }
 .ficha-top { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 10px; align-items: center; }
 .orb { width: 128px; height: 128px; }
@@ -540,7 +560,6 @@ table.results { width: 100%; border-collapse: collapse; font-size: 13.5px; min-w
   .galaxy { height: 380px; min-height: 0; }
   .search.big input { font-size: 17px; }
   .search.big .btn-solid { padding: 12px 18px; }
-  .searchbar { top: 96px; }
   .turn-q { font-size: 17px; }
   .reply-grid { grid-template-columns: 1fr; gap: 24px; }
   .next { position: static; }
@@ -548,7 +567,11 @@ table.results { width: 100%; border-collapse: collapse; font-size: 13.5px; min-w
   .session-head { height: 220px; }
   .session-copy { right: auto; left: 20px; bottom: 26px; }
   .session-copy h1 { font-size: 44px; }
-  .session .searchbar { padding: 12px 16px; }
+  .composer { padding: 10px 16px 12px; }
+  .tally { gap: 12px 18px; flex-wrap: nowrap; }
+  .tally > div { min-width: 0; flex: 1; }
+  .tally dd { font-size: 30px; }
+  .reading .lead { font-size: 17px; }
   .log { padding: 0 16px 40px 50px; }
   .log::before { left: 30px; }
   .turn-node { left: -36px; width: 26px; height: 26px; font-size: 9.5px; }

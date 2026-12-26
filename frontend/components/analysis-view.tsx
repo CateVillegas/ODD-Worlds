@@ -5,6 +5,7 @@ import type { Analysis, Condition, Population, Result } from "@/lib/types"
 import { QUALITY, VARS, describeCondition, drivers, fmt, methodLabel, toCSV } from "@/lib/format.mjs"
 import { AnswerText } from "@/components/answer-text"
 import { FilterEditor } from "@/components/filter-editor"
+import { splitLead } from "@/lib/lead.mjs"
 import { PlanetCard } from "@/components/planet-card"
 
 // Con "valor calculado" se dice cuál: es lo que define en qué se comparó.
@@ -80,6 +81,7 @@ export function AnalysisView({
 }) {
   const [selected, setSelected] = useState(analysis.results[0]?.pl_name ?? null)
   const [editing, setEditing] = useState(false)
+  const [fullText, setFullText] = useState(false)
   const cardRef = useRef<HTMLElement>(null)
   const recNames = new Set(analysis.recommendations.map((r) => r.pl_name))
   const total = population?.pl_name.length
@@ -116,14 +118,45 @@ export function AnalysisView({
       <button className="linklike" onClick={() => setEditing(true)} disabled={busy}>
         editar filtros
       </button>
-      <span className="eyebrow">Analicé</span>
-      <span className="num">{fmt(analysis.subset_size, 0)}</span>
-      <span className="muted">{total ? `de ${fmt(total, 0)} planetas` : "planetas"}</span>
+    </div>
+  )
+  // Las tres cifras que resumen el análisis, antes que cualquier texto: quien
+  // llega por primera vez ve de un vistazo cuánto se miró y qué salió.
+  const tally = (
+    <dl className="tally">
+      <div>
+        <dd>{fmt(analysis.subset_size, 0)}</dd>
+        <dt>analizados{total ? ` de ${fmt(total, 0)}` : ""}</dt>
+      </div>
       {analysis.status === "scored" && (
         <>
-          <span className="eyebrow">Apartados</span>
-          <span className="num">{analysis.suspects.length}</span>
-          <span className="muted">por dato dudoso</span>
+          <div>
+            <dd>{analysis.recommendations.length}</dd>
+            <dt>para observar</dt>
+          </div>
+          <div>
+            <dd>{analysis.suspects.length}</dd>
+            <dt>apartados por dato dudoso</dt>
+          </div>
+        </>
+      )}
+    </dl>
+  )
+  const { lead, rest } = splitLead(answer)
+  // La lectura del modelo: primero dos oraciones, el resto a un clic.
+  const reading = answer && (
+    <div className="reading">
+      <p className="lead">{lead}</p>
+      {rest && (
+        <>
+          {fullText && (
+            <div className="prose">
+              <AnswerText text={rest} />
+            </div>
+          )}
+          <button className="linkgold more" onClick={() => setFullText(!fullText)} aria-expanded={fullText}>
+            {fullText ? "Leer menos" : "Leer la lectura completa"}
+          </button>
         </>
       )}
     </div>
@@ -136,6 +169,7 @@ export function AnalysisView({
     return (
       <>
         {understood}
+        {tally}
         {relaxed}
         <div className="prose">
           <AnswerText text={answer} />
@@ -149,22 +183,27 @@ export function AnalysisView({
   return (
     <>
       {understood}
+      {tally}
       {relaxed}
       <div className="analysis">
         <div className="analysis-main">
           {/* Con filtros editados no hay lectura redactada: no se llamó al modelo. */}
-          {answer && (
-            <div className="prose">
-              <AnswerText text={answer} />
-            </div>
-          )}
+          {reading}
 
-          <h3 className="section">Para observar</h3>
-          <p className="sub">
-            Raros, sin dato dudoso, con TSM y sin observaciones del JWST aprobadas. Primero los que tienen la masa medida
-            con error menor al 50%: sin eso no se puede interpretar el espectro (Batalha et al. 2019). Después, por TSM
-            (Kempton et al. 2018); el percentil es dentro del catálogo.
-          </p>
+          {/* Cada sección dice en una línea qué es; el método queda plegado
+              para quien lo quiera, en vez de un párrafo técnico de entrada. */}
+          <h3 className="section">
+            <span className="sec-n">I</span>Para observar
+          </h3>
+          <p className="sub">Raros, con datos confiables y que el JWST todavía no tiene pedido mirar.</p>
+          <details className="how">
+            <summary>Cómo se ordenan</summary>
+            <p>
+              Raros, sin dato dudoso, con TSM y sin observaciones del JWST aprobadas. Primero los que tienen la masa
+              medida con error menor al 50%: sin eso no se puede interpretar el espectro (Batalha et al. 2019). Después,
+              por TSM (Kempton et al. 2018); el percentil es dentro del catálogo.
+            </p>
+          </details>
           {analysis.recommendations.length ? (
             <ol className="recs">
               {analysis.recommendations.map((r, i) => (
@@ -192,12 +231,18 @@ export function AnalysisView({
             </p>
           )}
 
-          <h3 className="section">Los {analysis.results.length} más raros</h3>
-          <p className="sub">
-            Elegí uno para ver su ficha. Rareza: percentil entre los planetas de la pregunta comparables en las mismas
-            variables medidas. Si el archivo calculó la masa o el radio con una fórmula, ese valor no cuenta.
-            {analysis.comparable && <Comparable counts={analysis.comparable} />}
-          </p>
+          <h3 className="section">
+            <span className="sec-n">II</span>Los {analysis.results.length} más raros
+          </h3>
+          <p className="sub">Elegí uno para ver su ficha al costado.</p>
+          <details className="how">
+            <summary>Qué es la rareza</summary>
+            <p>
+              Percentil entre los planetas de la pregunta comparables en las mismas variables medidas. Si el archivo
+              calculó la masa o el radio con una fórmula, ese valor no cuenta.
+              {analysis.comparable && <Comparable counts={analysis.comparable} />}
+            </p>
+          </details>
           <div className="table-wrap">
             <table className="results">
               <thead>

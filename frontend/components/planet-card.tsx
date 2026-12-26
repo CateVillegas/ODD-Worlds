@@ -30,7 +30,8 @@ export const PlanetCard = forwardRef<
       <div className="ficha-top">
         <div>
           <p className="eyebrow">Ficha</p>
-          <h3>{planet.pl_name}</h3>
+          {/* Hay nombres de catálogo de 25 caracteres: a 36px ocupan tres renglones. */}
+          <h3 className={planet.pl_name.length > 14 ? "long" : undefined}>{planet.pl_name}</h3>
           <p className="meta">
             {planet.hostname} · {methodLabel(planet.discoverymethod)} · {planet.disc_year}
           </p>
