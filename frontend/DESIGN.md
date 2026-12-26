@@ -63,6 +63,7 @@ Barra lateral (arriba, como pestañas, en el celular):
 - **Barra lateral como índice:** números dorados en mono, filetes entre ítems, el activo marcado con ✦. Sin íconos genéricos ni bloques resaltados.
 - **Botón principal** marfil sólido; el resto, borde fino transparente que se vuelve dorado al pasar. Deshabilitado sigue visible.
 - **Ejemplos como lista editorial:** número dorado, pregunta en serif itálica y una flecha que aparece al pasar. Cada ejemplo es un botón: leer una idea y probarla es un clic.
+- **La sesión es una bitácora:** cabecera con el arte de la portada atenuado ("Tu bitácora", cuántas entradas y análisis), buscador compacto fijo y una línea de tiempo dorada con un nodo numerado por turno (rosa si fue un análisis). La pregunta va en tamaño de lectura con la etiqueta "Tu pregunta", nunca como título: es texto del usuario, con sus errores. La respuesta lleva su clase (Respuesta, Análisis, Sobre el resultado) y las preguntas que sugiere el sistema van al margen como botones (`lib/suggest.mjs`, con test).
 - **Paneles de vidrio** solo donde agrupan datos (ficha, editor de filtros); filetes finos para separar filas.
 - **Etiquetas de contexto** (enana marrón, período ultracorto, super-puff): texto chico en `--ink-2`, nunca en rosa. El rosa es solo para "raro"; una etiqueta dice *qué clase* de raro, no cuánto.
 - **Valores no usados:** si una variable no entró al modelo (la calculó el archivo), se dice con texto ("calculada por el archivo · no se usa"), no con una barra en cero: un cero diría "típico".

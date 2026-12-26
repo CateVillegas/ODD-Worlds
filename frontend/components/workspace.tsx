@@ -23,6 +23,7 @@ export function Workspace() {
   const lastTurnRef = useRef<HTMLElement | null>(null)
   const busy = turns.some((t) => t.status === "loading")
   const hasAnalysis = turns.some((t) => t.analysis?.status === "scored")
+  const analyses = turns.filter((t) => t.analysis || t.filters).length
 
   // La población se pide una vez: alimenta los gráficos y la fecha del catálogo.
   useEffect(() => {
@@ -155,38 +156,57 @@ export function Workspace() {
   else if (turns.length === 0) body = <Hero population={population} busy={busy} onAsk={ask} onAnalyze={analyze} onView={go} />
   else
     body = (
-      <>
+      <div className="session">
+        {/* Cabecera de la sesión: el mismo cielo de la portada, tenue, para
+            que seguir preguntando no se sienta como cambiar de sitio. */}
+        <header className="session-head">
+          <img src="/art/k2-138.webp" alt="" />
+          <div className="session-copy">
+            <span className="eyebrow gold">Bitácora de observación</span>
+            <h1>
+              Tu <em>bitácora</em>
+            </h1>
+            <p className="session-meta">
+              {turns.length} {turns.length === 1 ? "entrada" : "entradas"}
+              {analyses > 0 && <> · {analyses} {analyses === 1 ? "análisis" : "análisis"} del catálogo</>}
+            </p>
+          </div>
+          <p className="credit">Sistema K2-138 (ilustración) · NASA/JPL-Caltech/R. Hurt (IPAC)</p>
+        </header>
         <div className="searchbar">
           <SearchBox
             busy={busy}
-            placeholder={hasAnalysis ? "Otro grupo, o una pregunta sobre este resultado…" : "Otra pregunta…"}
+            placeholder={hasAnalysis ? "Otro grupo de planetas, o una pregunta sobre este resultado…" : "Otra pregunta, o un grupo de planetas para analizar…"}
             onAsk={ask}
           />
           {hasAnalysis && !busy && (
             <div className="hints">
               <span className="muted">Sobre el último resultado:</span>
-              <button className="chip-q ghost" onClick={() => ask("¿Por qué el primero es raro?")}>
+              <button className="linkgold" onClick={() => ask("¿Por qué el primero es raro?")}>
                 ¿por qué el primero es raro?
               </button>
-              <button className="chip-q ghost" onClick={() => ask("¿Cuáles apartaste por dato dudoso y por qué?")}>
+              <button className="linkgold" onClick={() => ask("¿Cuáles apartaste por dato dudoso y por qué?")}>
                 ¿cuáles apartaste y por qué?
               </button>
             </div>
           )}
         </div>
-        {turns.map((t, i) => (
-          <TurnView
-            key={t.id}
-            ref={i === turns.length - 1 ? lastTurnRef : undefined}
-            turn={t}
-            population={population}
-            busy={busy}
-            onRetry={() => retry(t.id)}
-            onAsk={ask}
-            onAnalyze={analyze}
-          />
-        ))}
-      </>
+        <div className="log">
+          {turns.map((t, i) => (
+            <TurnView
+              key={t.id}
+              ref={i === turns.length - 1 ? lastTurnRef : undefined}
+              turn={t}
+              index={i}
+              population={population}
+              busy={busy}
+              onRetry={() => retry(t.id)}
+              onAsk={ask}
+              onAnalyze={analyze}
+            />
+          ))}
+        </div>
+      </div>
     )
 
   return (
