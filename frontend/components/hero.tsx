@@ -16,6 +16,16 @@ export const ANALYSIS_EXAMPLES = [
   "Los más raros entre los descubiertos por velocidad radial",
 ]
 
+// Explorar el catálogo sin hablar de rareza: rankings, listas y conteos.
+export const EXPLORE_EXAMPLES = [
+  "¿Cuáles son los planetas más fríos?",
+  "Los mejores objetivos para el JWST entre los rocosos",
+  "¿Cuántos planetas hay alrededor de enanas rojas?",
+]
+
+// La portada muestra una de cada clase: buscar, encontrar lo raro, y otra búsqueda.
+const HOME_EXAMPLES = [EXPLORE_EXAMPLES[0], ANALYSIS_EXAMPLES[0], EXPLORE_EXAMPLES[1]]
+
 // Sin escribir: filtros armados, para quien prefiere empezar por los datos
 // (y para cuando no hay modelo de lenguaje disponible).
 export const START_FILTERS: { label: string; filters: Condition[] }[] = [
@@ -27,6 +37,16 @@ export const START_FILTERS: { label: string; filters: Condition[] }[] = [
 // Íconos de línea dorada para las tres maneras de preguntar, dibujados para
 // esta marca (mismo trazo que el logo), no sacados de un set genérico.
 const WAYS: { title: string; sub: string; icon: React.ReactNode }[] = [
+  {
+    title: "Explorar",
+    sub: "los más o los menos de algo",
+    icon: (
+      <>
+        <path d="M16 20h32M16 30h24M16 40h16M16 50h8" />
+        <path d="M50 34v14M45.5 43.5 50 48l4.5-4.5" />
+      </>
+    ),
+  },
   {
     title: "Analizar",
     sub: "los más raros de un grupo",
@@ -95,7 +115,7 @@ export function Hero({
           </h1>
           <SearchBox big busy={busy} placeholder="Preguntá por un grupo de planetas…" onAsk={onAsk} />
           <ol className="examples">
-            {ANALYSIS_EXAMPLES.slice(0, 3).map((q, i) => (
+            {HOME_EXAMPLES.map((q, i) => (
               <li key={q}>
                 <button disabled={busy} onClick={() => onAsk(q)}>
                   <span className="ex-n">{String(i + 1).padStart(2, "0")}</span>
@@ -152,11 +172,11 @@ export function Hero({
         </div>
       </section>
 
-      {/* III. Las tres maneras de preguntar, como los "reinos" de un mapa. */}
+      {/* III. Las maneras de preguntar, como los "reinos" de un mapa. */}
       <section className="home-ways">
         <header className="sec-head center">
           <span className="eyebrow gold">III · Qué podés pedir</span>
-          <h2>Tres maneras de preguntar</h2>
+          <h2>Cuatro maneras de preguntar</h2>
         </header>
         <div className="ways">
           {WAYS.map((w) => (

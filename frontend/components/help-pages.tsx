@@ -2,7 +2,7 @@
 
 import type { Population } from "@/lib/types"
 import { fmt } from "@/lib/format.mjs"
-import { ANALYSIS_EXAMPLES } from "@/components/hero"
+import { ANALYSIS_EXAMPLES, EXPLORE_EXAMPLES } from "@/components/hero"
 
 // Páginas de consulta. Van aparte de la herramienta a propósito: quien llega
 // no lee antes de probar; vuelve acá cuando un resultado le genera una duda.
@@ -37,25 +37,32 @@ export function IdeasPage({ busy, canFollowUp, onAsk }: { busy: boolean; canFoll
   const groups: { n: string; title: string; sub: string; text: string; qs: string[]; off?: boolean }[] = [
     {
       n: "I",
+      title: "Explorar",
+      sub: "los más o los menos de algo",
+      text: "Ordeno, listo o cuento planetas del catálogo entero: por temperatura, tamaño, masa, TSM, brillo de la estrella o año. Te marco cuáles además son raros y cuáles ya mira el JWST.",
+      qs: EXPLORE_EXAMPLES,
+    },
+    {
+      n: "II",
       title: "Analizar",
       sub: "los más raros de un grupo",
       text: "Por radio, masa, densidad, período, temperatura, excentricidad o método de descubrimiento. Si quedan menos de 100 planetas, aflojo los filtros y te aviso.",
       qs: ANALYSIS_EXAMPLES,
     },
     {
-      n: "II",
+      n: "III",
       title: "Entender",
       sub: "qué significa cada cosa",
-      text: "Conceptos y columnas del catálogo, respondidos con páginas de la NASA y la documentación del archivo.",
+      text: "Conceptos, columnas del catálogo y lo que calculo (rareza, σ, TSM, JWST), respondidos con páginas de la NASA y la documentación del archivo. Si algo de lo que te muestro no se entiende, preguntámelo.",
       qs: KNOWLEDGE_EXAMPLES,
     },
     {
-      n: "III",
+      n: "IV",
       title: "Repreguntar",
       sub: "sobre el último resultado",
       text: canFollowUp
         ? "Pregunto sobre lo que ya calculé, sin volver a correr el modelo."
-        : "Después de un análisis: pregunto sobre lo que ya calculé, sin volver a correr el modelo.",
+        : "Después de un análisis o una búsqueda: pregunto sobre lo que ya calculé, sin volver a correr el modelo.",
       qs: FOLLOWUP_EXAMPLES,
       off: !canFollowUp,
     },
@@ -69,7 +76,7 @@ export function IdeasPage({ busy, canFollowUp, onAsk }: { busy: boolean; canFoll
         eyebrow="Ideas para preguntar"
         title={
           <>
-            Tres maneras de <em>preguntar</em>
+            Cuatro maneras de <em>preguntar</em>
           </>
         }
         lede="Tocá cualquier pregunta para probarla."

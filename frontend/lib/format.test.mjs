@@ -84,3 +84,15 @@ test("el CSV dice en qué se comparó cada planeta y si está listo para propone
   assert.ok(row.includes("sin masa medida") && row.includes("período ultracorto"))
   assert.ok(row.includes(",no,"))
 })
+
+test("una búsqueda se describe en castellano: el orden y cada valor con su unidad", async () => {
+  const { orderText, fmtCol, FILTERABLE } = await import("./format.mjs")
+  assert.equal(orderText({ sort_by: "pl_eqt", descending: false }), "temperatura, de menor a mayor")
+  assert.equal(orderText({ sort_by: null, descending: true }), "sin orden")
+  // El año no lleva separador de miles: 2017, no 2.017.
+  assert.equal(fmtCol("disc_year", 2017), "2017")
+  assert.equal(fmtCol("pl_eqt", 40.4), "40 K")
+  assert.equal(fmtCol("pl_tsm", null), "—")
+  // Lo que se puede filtrar y ordenar coincide con el backend (filters.NUMERIC).
+  for (const c of ["pl_tsm", "pl_esm", "sy_kmag", "disc_year"]) assert.ok(FILTERABLE[c], c)
+})

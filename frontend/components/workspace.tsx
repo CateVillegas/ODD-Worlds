@@ -64,7 +64,7 @@ export function Workspace() {
         setTurns((prev) =>
           prev.map((t) =>
             t.id === id
-              ? { ...t, status: "done", answer: data.answer, intent: data.intent, analysis: data.analysis }
+              ? { ...t, status: "done", answer: data.answer, intent: data.intent, analysis: data.analysis, exploration: data.exploration }
               : t,
           ),
         )
@@ -150,7 +150,7 @@ export function Workspace() {
   // pasaba desapercibido) y debajo se acumulan las respuestas.
   let body: React.ReactNode
   if (view === "historia") body = <StoryPage population={population} busy={busy} onView={go} onAsk={ask} />
-  else if (view === "ideas") body = <IdeasPage busy={busy} canFollowUp={hasAnalysis} onAsk={ask} />
+  else if (view === "ideas") body = <IdeasPage busy={busy} canFollowUp={hasAnalysis || turns.some((t) => t.exploration)} onAsk={ask} />
   else if (view === "guia") body = <GuidePage />
   else if (view === "datos") body = <DataPage population={population} />
   else if (turns.length === 0) body = <Hero population={population} busy={busy} onAsk={ask} onAnalyze={analyze} onView={go} />
@@ -205,7 +205,7 @@ export function Workspace() {
           )}
           <SearchBox
             busy={busy}
-            placeholder={hasAnalysis ? "Otro grupo de planetas, o una pregunta sobre este resultado…" : "Otra pregunta, o un grupo de planetas para analizar…"}
+            placeholder={hasAnalysis ? "Preguntale a ORBIT sobre este resultado, o pedile otra cosa…" : "Preguntale a ORBIT…"}
             onAsk={ask}
           />
         </div>

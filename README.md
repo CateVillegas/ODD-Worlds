@@ -27,15 +27,19 @@ Una herramienta que responde **en español y en lenguaje natural** cuáles de lo
 
 ## Cómo funciona
 
-Un grafo de LangGraph. **El LLM clasifica, extrae filtros y redacta; qué paso sigue lo decide siempre código Python testeable.**
+Un grafo de LangGraph. **El LLM clasifica, extrae filtros y redacta; qué paso sigue lo decide siempre código Python testeable.** Quien responde es ORBIT, el asistente: una sola voz para todo lo que se redacta, que responde primero lo que se preguntó, recuerda los últimos turnos de la conversación y solo habla del dominio (exoplanetas, el catálogo y lo que calcula la herramienta).
 
 ```mermaid
 flowchart TD
     Q([pregunta]) --> route
     route -->|conocimiento| kb_search --> explain --> E([respuesta])
     route -->|análisis| parse_filters
+    route -->|explorar| parse_query --> explore
+    explore -->|hay planetas| explore_report --> E
+    explore -->|ninguno| no_matches --> E
     route -->|seguimiento| followup --> E
     route -->|saludo| greeting --> E
+    route -->|fuera de tema| off_topic --> E
     route -->|confianza baja| ask_user --> E
     parse_filters -->|no se pudo interpretar| cant_filter --> E
     parse_filters --> query
@@ -46,6 +50,9 @@ flowchart TD
     F([filtros editados]) -.->|POST /analyze, sin LLM| query
 ```
 
+- **Dos maneras de usar el catálogo.** *Analizar* busca los raros de un grupo con Isolation Forest. *Explorar* responde lo demás: los más o los menos de algo, listar y contar ("¿cuáles son los planetas más fríos?", "los mejores objetivos para el JWST entre los rocosos"). Explorar es pandas sobre el catálogo entero y cada fila trae su rareza frente al catálogo, si es dato dudoso y si ya la mira el JWST.
+- **Solo el dominio.** Lo que queda afuera (aunque sea astronomía) se rechaza con una plantilla: no gasta crédito y el modelo no tiene la chance de contestar "solo un poco".
+- **Memoria:** los últimos 6 turnos (pregunta y respuesta resumida) entran al router, a los traductores y a la redacción, con un reducer de LangGraph. Así funcionan "y de esos, los rocosos" o "no entendí lo de σ".
 - **El ciclo:** si los filtros dejan menos de 100 planetas, `relax` afloja la condición que más limita (10 percentiles del catálogo por vez, hasta 3 veces) y lo anota. Si no alcanza, responde que no hay datos suficientes. **Nunca puntúa con datos insuficientes y nunca queda colgado.**
 - **Salida estructurada validada:** la intención y los filtros vuelven del LLM como JSON validado con pydantic (columnas permitidas, tipos, intervalos coherentes). Si no valida, el sistema lo dice en vez de adivinar.
 - **Base de conocimiento:** para quien no sabe qué preguntar. Búsqueda híbrida (BM25 + embeddings multilingües locales, fusionados con Reciprocal Rank Fusion) sobre páginas de la NASA, la documentación de columnas del archivo y [`rareza.md`](data/kb/raw/rareza.md), un documento propio con fuentes. Las respuestas terminan con dos preguntas que el sistema sí puede analizar.

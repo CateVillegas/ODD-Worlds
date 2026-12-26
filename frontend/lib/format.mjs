@@ -16,6 +16,26 @@ export const FILTERABLE = {
   ...VARS,
   pl_orbeccen: { label: "Excentricidad", unit: "" },
   st_teff: { label: "Temperatura de la estrella", unit: "K" },
+  pl_tsm: { label: "TSM", unit: "" },
+  pl_esm: { label: "ESM", unit: "" },
+  sy_kmag: { label: "Brillo de la estrella (K)", unit: "mag" },
+  disc_year: { label: "Año de descubrimiento", unit: "" },
+}
+
+// Cómo se dice el orden de una búsqueda ("temperatura, de menor a mayor").
+export function orderText(q) {
+  if (!q.sort_by) return "sin orden"
+  const label = (FILTERABLE[q.sort_by]?.label ?? q.sort_by).toLowerCase()
+  return `${label}, de ${q.descending ? "mayor a menor" : "menor a mayor"}`
+}
+
+// Un valor con su unidad. El año va sin separador de miles: 2017, no 2.017.
+export function fmtCol(col, v) {
+  if (v == null || Number.isNaN(v)) return "—"
+  if (col === "disc_year") return String(Math.round(v))
+  const unit = FILTERABLE[col]?.unit
+  const num = col === "pl_eqt" || col === "st_teff" ? fmt(v, 0) : fmtAuto(v)
+  return unit ? `${num} ${unit}` : num
 }
 
 export const METHODS = {

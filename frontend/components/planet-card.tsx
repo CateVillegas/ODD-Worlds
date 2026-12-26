@@ -24,6 +24,7 @@ export const PlanetCard = forwardRef<
   // mediana: el gráfico muestra justamente en qué es raro.
   const [a, b] = drivers(planet, 2)
   const flag = planet.quality_flag
+  const scored = planet.anomaly_score != null
 
   return (
     <aside className="ficha" ref={ref} aria-label={`Ficha de ${planet.pl_name}`}>
@@ -40,7 +41,7 @@ export const PlanetCard = forwardRef<
       </div>
       <p className="caption">Ilustración: color por temperatura, tamaño por radio. No es una imagen del planeta.</p>
       <div className="flags">
-        <QualityBadge status={planet.quality_status} lens={planet.compared_on} />
+        {planet.quality_status && <QualityBadge status={planet.quality_status} lens={planet.compared_on} />}
         {planet.jwst_obs > 0 ? (
           <span className="badge q-jwst">JWST: {planet.jwst_obs} observaciones aprobadas</span>
         ) : (
@@ -48,10 +49,16 @@ export const PlanetCard = forwardRef<
         )}
       </div>
       {flag && <p className="qnote">{flag}</p>}
-      <p className="rarity-line">
-        Más raro que el <b className="mono">{rarity(planet.anomaly_score)}%</b> de los planetas comparables
-        {planet.compared_on && LENS[planet.compared_on] ? ` (${LENS[planet.compared_on]})` : ""}.
-      </p>
+      {scored ? (
+        <p className="rarity-line">
+          Más raro que el <b className="mono">{rarity(planet.anomaly_score)}%</b> de los planetas comparables
+          {planet.compared_on && LENS[planet.compared_on] ? ` (${LENS[planet.compared_on]})` : ""}.
+        </p>
+      ) : (
+        // En una exploración puede aparecer un planeta al que le faltan
+        // medidas: no tiene rareza, y decirlo es mejor que mostrar "—%".
+        <p className="rarity-line">Sin rareza calculada: le faltan medidas para compararlo con el resto del catálogo.</p>
+      )}
       {planet.tags && planet.tags.length > 0 && (
         <p className="tags">
           {planet.tags.map((t) => (
@@ -62,6 +69,8 @@ export const PlanetCard = forwardRef<
         </p>
       )}
 
+      {scored && (
+      <>
       <h4>En qué es raro</h4>
       <div role="table" aria-label="Desvío por variable respecto de la mediana del grupo">
         {(Object.keys(VARS) as Var[]).map((v) => {
@@ -99,6 +108,8 @@ export const PlanetCard = forwardRef<
           <span>mayor ↑</span>
         </div>
       </div>
+      </>
+      )}
 
       {a && b && (
         <>

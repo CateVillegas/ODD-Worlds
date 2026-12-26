@@ -3,6 +3,8 @@ import type { Condition, Population, Turn } from "@/lib/types"
 import { splitSuggestions } from "@/lib/suggest.mjs"
 import { AnswerText } from "@/components/answer-text"
 import { AnalysisView } from "@/components/analysis-view"
+import { ExplorationView } from "@/components/exploration-view"
+import { OrbitAvatar } from "@/components/orbit-avatar"
 
 // Cada turno es una entrada de bitácora: un nodo numerado en una línea de
 // tiempo, la pregunta tal como se escribió (en tamaño de lectura, no como
@@ -10,6 +12,7 @@ import { AnalysisView } from "@/components/analysis-view"
 // su clase dicha. Así se ve de un vistazo qué fue un análisis y qué no.
 const KIND: Record<string, string> = {
   analysis: "Análisis",
+  explore: "Búsqueda en el catálogo",
   knowledge: "Respuesta",
   followup: "Sobre el resultado",
 }
@@ -17,6 +20,7 @@ const KIND: Record<string, string> = {
 function kindOf(turn: Turn) {
   if (turn.filters) return "Análisis con filtros"
   if (turn.analysis) return "Análisis"
+  if (turn.exploration) return "Búsqueda en el catálogo"
   return (turn.intent && KIND[turn.intent]) || "Respuesta"
 }
 
@@ -46,10 +50,10 @@ export const TurnView = forwardRef<
 
       {turn.status === "loading" && (
         <p className="working" role="status">
-          <span className="orbit" aria-hidden="true" />
+          <OrbitAvatar size={36} thinking />
           {turn.filters
-            ? "Analizando con tus filtros: filtra el catálogo y entrena el modelo."
-            : "Pensando. Un análisis tarda unos segundos: filtra el catálogo, entrena el modelo y redacta."}
+            ? "ORBIT está analizando con tus filtros: filtra el catálogo y entrena el modelo."
+            : "ORBIT está pensando. Un análisis tarda unos segundos: filtra el catálogo, entrena el modelo y redacta."}
         </p>
       )}
 
@@ -64,9 +68,15 @@ export const TurnView = forwardRef<
 
       {turn.status === "done" && (
         <div className="turn-body">
-          <span className="turn-label gold">{kindOf(turn)}</span>
+          {/* Quien responde tiene cara: ORBIT, con la clase de respuesta al lado. */}
+          <div className="orbit-sign">
+            <OrbitAvatar size={36} />
+            <span className="turn-label gold">ORBIT · {kindOf(turn)}</span>
+          </div>
           {turn.analysis ? (
             <AnalysisView analysis={turn.analysis} answer={turn.answer ?? ""} population={population} busy={busy} onAnalyze={onAnalyze} />
+          ) : turn.exploration ? (
+            <ExplorationView exploration={turn.exploration} answer={turn.answer ?? ""} population={population} busy={busy} onAnalyze={onAnalyze} />
           ) : (
             <div className={suggestions.length ? "reply-grid" : undefined}>
               <div className="prose reply">
