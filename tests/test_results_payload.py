@@ -29,3 +29,10 @@ def test_los_sospechosos_van_aparte(catalog, fake_llm):
     names = {x["pl_name"] for x in r["suspects"]}
     assert set(catalog.loc[[0, 1, 2], "pl_name"]) <= names
     assert all(x["quality_status"] == "sospechoso" and x["quality_flag"] for x in r["suspects"])
+
+
+def test_resultados_traen_la_estrella_para_dibujar_el_transito(catalog):
+    from odd_worlds.agent import graph
+    from odd_worlds.catalog.anomaly import analyze
+    rec = graph._to_records(analyze(catalog, n_estimators=50))[0]
+    assert rec["st_rad"] is not None and rec["st_teff"] is not None

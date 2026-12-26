@@ -112,6 +112,8 @@ def _population() -> dict:
     import json
     import math
 
+    import pandas as pd
+
     from odd_worlds.catalog.anomaly import FEATURES
     from odd_worlds.catalog.fetch import META, complete_catalog
     from odd_worlds.catalog.filters import NUMERIC
@@ -123,9 +125,26 @@ def _population() -> dict:
     def num(v):
         return None if v is None or math.isnan(v) else float(f"{v:.4g}")
 
+    # Rareza de cada planeta frente a todo el catálogo, con el mismo modelo
+    # que el grafo: la portada hace brillar a los raros y eso tiene que salir
+    # del cálculo, no de una lista elegida a mano. Los sospechosos van sin
+    # rareza: un dato roto no es un mundo raro.
+    from odd_worlds.catalog.anomaly import analyze
+    scored = analyze(df).reindex(df.index)
+    suspect = scored["quality_status"].eq("sospechoso")
+    rarity = scored["anomaly_score"].where(~suspect)
+    # Ya observado = alguna observación del JWST aprobada, con las mismas
+    # columnas que usa el grafo para descartar recomendaciones.
+    from odd_worlds.agent.graph import JWST_COLS
+    present = [c for c in JWST_COLS if c in df.columns]
+    jwst = df[present].fillna(0).sum(axis=1).gt(0) if present else pd.Series(False, index=df.index)
+
     return {
         "catalog": {"downloaded_utc": meta.get("downloaded_utc"), "rows": meta.get("rows")},
         "pl_name": df["pl_name"].tolist(),
+        "rarity": [num(v) for v in rarity],
+        "suspect": [bool(v) for v in suspect],
+        "jwst": [bool(v) for v in jwst],
         "discoverymethod": df["discoverymethod"].tolist(),
         "columns": {c: [num(v) for v in df[c]] for c in cols},
     }

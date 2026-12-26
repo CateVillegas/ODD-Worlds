@@ -130,7 +130,10 @@ def _to_records(df: pd.DataFrame, n: int = TOP_N) -> list[dict]:
     cols = ["pl_name", "hostname", "discoverymethod", "disc_year",
             "anomaly_score", "compared_on", "anomaly_type", "quality_status", "quality_flag",
             "mass_source", "mass_rel_err", "tags", *FEATURES,
-            *[f"z_{f}" for f in FEATURES], "pl_orbeccen", "pl_tsm", "pl_esm", "jwst_obs"]
+            *[f"z_{f}" for f in FEATURES], "pl_orbeccen", "pl_tsm", "pl_esm", "jwst_obs",
+            # la estrella: la ficha dibuja el tránsito a escala (radio del
+            # planeta sobre radio de la estrella) y con el color de su temperatura
+            "st_rad", "st_teff"]
     cols = [c for c in cols if c in df.columns]
     out = df[cols].astype(object).where(df[cols].notna(), None)
     return out.to_dict(orient="records")

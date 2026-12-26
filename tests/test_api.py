@@ -119,3 +119,33 @@ def test_poblacion_sin_nan(catalog):
     assert r.status_code == 200
     json.loads(r.text)  # JSON estricto: falla con NaN
     assert r.json()["columns"]["pl_orbeccen"][:5] == [None] * 5
+
+
+def test_poblacion_trae_la_rareza_en_todo_el_catalogo(catalog):
+    # La portada dibuja cada planeta y hace brillar a los raros: la rareza
+    # tiene que venir del modelo, no elegirse a mano en la interfaz. Los
+    # sospechosos no brillan: un dato roto no es un mundo raro.
+    catalog.loc[catalog.index[0], "pl_controv_flag"] = 1
+    body = _client(_Graph()).get("/population").json()
+    rar = body["rarity"]
+    assert len(rar) == len(body["pl_name"])
+    assert all(r is None or 0 <= r <= 1 for r in rar)
+    assert rar[body["pl_name"].index(catalog.pl_name.iloc[0])] is None
+    assert sum(r is not None for r in rar) > len(rar) // 2
+
+
+def test_poblacion_dice_cuales_son_dudosos_y_cuales_ya_mira_el_jwst(catalog):
+    # La página de la historia separa "raro" de "dato roto" y de "ya
+    # observado" con los datos de verdad: eso también tiene que venir de
+    # la API y no inventarse en el dibujo.
+    catalog.loc[catalog.index[0], "pl_controv_flag"] = 1
+    catalog.loc[catalog.index[1], "pl_nobs_jwst_tran"] = 2
+    jwst_cols = [c for c in catalog.columns if c.startswith("pl_nobs_jwst")]
+    catalog.loc[catalog.index[2], jwst_cols] = 0
+    body = _client(_Graph()).get("/population").json()
+    names = body["pl_name"]
+    assert len(body["suspect"]) == len(body["jwst"]) == len(names)
+    assert body["suspect"][names.index(catalog.pl_name.iloc[0])] is True
+    assert body["jwst"][names.index(catalog.pl_name.iloc[1])] is True
+    assert body["jwst"][names.index(catalog.pl_name.iloc[2])] is False
+    assert body["suspect"][names.index(catalog.pl_name.iloc[2])] is False
