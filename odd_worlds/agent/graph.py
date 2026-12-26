@@ -237,7 +237,7 @@ def global_scores() -> pd.DataFrame:
 
 # ── nodos ────────────────────────────────────────────────────
 
-Intent = Literal["greeting", "knowledge", "analysis", "explore", "followup", "ask_user"]
+Intent = Literal["greeting", "knowledge", "analysis", "explore", "followup", "off_topic", "ask_user"]
 
 
 class RouterOutput(BaseModel):
@@ -260,7 +260,7 @@ def route(state: State) -> State:
     seguridad a una pregunta que nadie entendió.
     """
     try:
-        out = llm.call_structured(ROUTER.format(question=state["question"]),
+        out = llm.call_structured(ROUTER.format(question=state["question"], history=""),
                                   RouterOutput)
         intent, confidence = out.intent, out.confidence
     except llm.LLMError:
@@ -604,20 +604,40 @@ def followup(state: State) -> State:
     return {"answer": answer, "trace": _step(state, "followup → respuesta sobre datos previos")}
 
 
+def _count(n: int) -> str:
+    """Formato argentino: 6.488, no 6,488."""
+    return f"{n:,}".replace(",", ".")
+
+
 def greeting(state: State) -> State:
-    """Responde a saludos y preguntas generales sobre el sistema."""
+    """Saludo y "qué puedo preguntar". Plantilla: no hay nada que redactar,
+    y así cuesta una sola llamada (la del router). El tamaño del catálogo
+    sale del catálogo cargado, no de un número escrito a mano."""
+    n = _count(len(catalog.load_catalog()))
     return {
         "answer": (
-            "¡Hola! Soy ORBIT, un sistema que analiza los más de "
-            "6.000 exoplanetas confirmados del catálogo de la NASA y "
-            "encuentra los más raros estadísticamente.\n\n"
-            "Podés preguntarme lo que quieras sobre exoplanetas: cómo se "
-            "detectan, qué tipos hay, cuáles están en la zona habitable... "
-            "Y si querés, puedo buscar los más anómalos aplicando filtros "
-            "que vos me digas.\n\n"
-            "¿Qué te gustaría saber?"
+            f"Hola, soy ORBIT. Conozco los {n} exoplanetas confirmados del catálogo de la NASA "
+            "y te ayudo a recorrerlo: buscar, ordenar y comparar planetas, encontrar los que no "
+            "se parecen a ningún otro y decidir cuáles vale la pena observar.\n\n"
+            "Podés pedirme cosas como:\n"
+            "- ¿Cuáles son los planetas más fríos?\n"
+            "- ¿Qué planetas rocosos son raros y se podrían observar?\n"
+            "- ¿Qué es el TSM y para qué sirve?\n\n"
+            "Y si algo de lo que te muestro no se entiende, preguntámelo."
         ),
         "trace": _step(state, "greeting → bienvenida"),
+    }
+
+
+def off_topic(state: State) -> State:
+    """Fuera del dominio. Plantilla y no redacción: si el modelo escribe la
+    negativa, puede terminar contestando "solo un poquito" la pregunta."""
+    return {
+        "answer": ("Eso queda fuera de lo que sé hacer: solo hablo de exoplanetas, del catálogo de la "
+                   "NASA y de lo que calculo con él (la rareza, el TSM, las observaciones del JWST). "
+                   "¿Querés que busquemos algo ahí? Por ejemplo: «¿cuáles son los planetas más "
+                   "calientes?»"),
+        "trace": _step(state, "off_topic → fuera del dominio"),
     }
 
 
@@ -686,6 +706,8 @@ def after_route(state: State) -> str:
         return "parse_query"
     elif intent == "followup":
         return "followup"
+    elif intent == "off_topic":
+        return "off_topic"
     else:
         return "ask_user"
 
@@ -727,6 +749,7 @@ def build_graph(checkpointer=None):
 
     g.add_node("route", route)
     g.add_node("greeting", greeting)
+    g.add_node("off_topic", off_topic)
     g.add_node("kb_search", node_kb_search)
     g.add_node("explain", explain)
     g.add_node("parse_filters", parse_filters)
@@ -769,6 +792,7 @@ def build_graph(checkpointer=None):
     g.add_edge("no_matches", END)
 
     g.add_edge("greeting", END)
+    g.add_edge("off_topic", END)
     g.add_edge("followup", END)
     g.add_edge("ask_user", END)
     g.add_edge("cant_filter", END)

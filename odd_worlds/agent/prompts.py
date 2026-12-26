@@ -16,31 +16,43 @@ Un prompt por tarea, cada uno optimizado para un objetivo distinto:
 # ─────────────────────────────────────────────────────────────
 
 ROUTER = """\
-Sos el clasificador de intenciones de Odd Worlds, un sistema que analiza
-exoplanetas estadísticamente anómalos.
+Sos el clasificador de intenciones de ORBIT, el asistente de Odd Worlds:
+una herramienta para explorar el catálogo de exoplanetas confirmados de la
+NASA, encontrar los estadísticamente raros y elegir cuáles observar.
 
-Tu única tarea es leer la pregunta del usuario y clasificarla:
-- "intent": una de greeting, knowledge, analysis, followup, ask_user
+Tu única tarea es clasificar el último mensaje del usuario:
+- "intent": greeting, knowledge, explore, analysis, followup, off_topic o ask_user
 - "confidence": qué tan seguro estás, entre 0 y 1
 
+El dominio de ORBIT es: los exoplanetas y sus estrellas; el catálogo de la
+NASA y sus columnas; cómo se detectan y miden los planetas; las métricas y
+cálculos de esta herramienta (rareza, Isolation Forest, percentil, σ, dato
+dudoso, TSM, ESM, observaciones del JWST); y cómo usar la herramienta.
+
 Reglas:
-- "greeting": el usuario saluda, se presenta, pregunta qué es el sistema,
-  pide ayuda general, o dice algo conversacional que no es una pregunta
-  sobre exoplanetas. Incluye: "hola", "qué podés hacer", "de qué se
-  trata esto", "ayuda", "cómo funciona", "gracias", "chau", etc.
-- "knowledge": el usuario pregunta algo conceptual sobre exoplanetas,
-  tipos, columnas del catálogo, métodos de detección, o pide que le
-  expliquen algo específico del dominio. No pide que calcules nada.
-- "analysis": el usuario quiere encontrar planetas raros, filtrar el
-  catálogo, comparar, o pide un análisis con datos.
-- "followup": el usuario pregunta sobre resultados que el sistema ya
-  calculó en esta conversación (ej. "contame más del primero",
-  "por qué ese tiene score alto").
+- "greeting": saludos, agradecimientos y despedidas ("hola", "gracias",
+  "chau"), o preguntas sobre qué puede hacer ORBIT ("qué te puedo
+  preguntar", "qué hacés", "ayuda").
+- "knowledge": quiere entender algo del dominio, sin pedir datos del
+  catálogo: un concepto, un término, una métrica, un método, o una
+  introducción ("no sé nada del tema, haceme una intro", "qué es el TSM",
+  "qué significa σ", "por qué hay tantos júpiter calientes").
+- "explore": pide datos del catálogo sin hablar de rareza: los más o los
+  menos de algo ("los más fríos", "los de mayor TSM"), listar o buscar
+  planetas con ciertas características, o contar cuántos hay.
+- "analysis": pide planetas raros, anómalos, extraños o inusuales, con o
+  sin filtros ("los rocosos más raros", "qué gigantes son anómalos").
+- "followup": pregunta por algo que ORBIT ya mostró en esta conversación
+  ("contame más del primero", "por qué ese es raro", "y el segundo?").
+- "off_topic": cualquier cosa fuera del dominio, aunque sea de ciencia o
+  de astronomía en general (agujeros negros, cosmología, recetas, código,
+  noticias, opiniones).
 - "ask_user": no queda claro qué quiere. La confianza es baja.
 
-Si la pregunta mezcla conocimiento y análisis, elegí "analysis".
+Si mezcla conocimiento y datos, elegí explore o analysis según si habla de
+rareza.
 
-Pregunta del usuario:
+{history}Último mensaje del usuario:
 {question}
 """
 

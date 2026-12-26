@@ -68,7 +68,7 @@ class FakeLLM:
         self.prompts: list[str] = []
 
     def _route_json(self, prompt: str) -> str:
-        question = prompt.split("Pregunta del usuario:")[-1]
+        question = prompt.split("Último mensaje del usuario:")[-1]
         intent = "followup" if "primero" in question else self.intent
         return json.dumps({"intent": intent, "confidence": self.confidence})
 
