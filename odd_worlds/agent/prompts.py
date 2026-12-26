@@ -110,7 +110,7 @@ los más raros de un grupo.
 
 {kb_hits}
 
-Pregunta:
+{history}Pregunta:
 {question}
 """
 
@@ -162,7 +162,7 @@ aprobadas; primero los de masa medida, después por TSM):
 Material de referencia (para explicar, no para sacar números de planetas):
 {kb_hits}
 
-Pregunta original del usuario:
+{history}Pregunta original del usuario:
 {question}
 """
 
@@ -190,9 +190,10 @@ Referencias para traducir palabras a números:
 - estrella fría (enana roja): st_teff high 3500 · estrella tipo Sol: st_teff 5000 a 6000
 
 Usá solo condiciones que la pregunta pida. Si la pregunta es general
-("buscame planetas raros"), devolvé "conditions": [].
+("buscame planetas raros"), devolvé "conditions": []. Si se refiere a lo
+anterior ("y de esos, los rocosos"), completá con la conversación.
 
-Pregunta: {question}
+{history}Pregunta: {question}
 """
 
 # ─────────────────────────────────────────────────────────────
@@ -222,9 +223,10 @@ Referencias para traducir palabras a números:
 transmisión: sort_by pl_tsm, descending true · "estrellas más brillantes": \
 sort_by sy_kmag, descending false
 
-Usá solo condiciones que la pregunta pida.
+Usá solo condiciones que la pregunta pida. Si se refiere a lo anterior \
+("y de esos, los rocosos"), completá con la conversación.
 
-Pregunta: {question}
+{history}Pregunta: {question}
 """
 
 # ─────────────────────────────────────────────────────────────
@@ -254,7 +256,7 @@ Lista:
 Material de referencia (para explicar, no para sacar números de planetas):
 {kb_hits}
 
-Pregunta del usuario:
+{history}Pregunta del usuario:
 {question}
 """
 
@@ -274,6 +276,6 @@ Si no entiende algo de lo que vio (σ, percentil, TSM, dato dudoso, \
 Resultados previos:
 {results}
 
-Pregunta del usuario:
+{history}Pregunta del usuario:
 {question}
 """

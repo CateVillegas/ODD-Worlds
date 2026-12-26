@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Literal, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 import pandas as pd
 from langgraph.graph import StateGraph, END
@@ -44,6 +44,20 @@ MAX_SUSPECTS = 10
 
 # ── estado del grafo ─────────────────────────────────────────
 
+# Cuántos turnos recuerda una conversación. Cada turno guardado viaja en cada
+# llamada al modelo: más memoria es más costo por pregunta. Seis alcanzan
+# para "de esos", "el segundo" y "no entendí lo anterior".
+HISTORY_TURNS = 6
+# Cuánto de cada respuesta se recuerda: lo que hace falta para saber de qué
+# se habló, no el texto entero (los datos están en el estado).
+HISTORY_CHARS = 400
+
+
+def _keep_recent(old: list | None, new: list | None) -> list:
+    """Reducer de LangGraph: suma los turnos nuevos y descarta los viejos."""
+    return ((old or []) + (new or []))[-HISTORY_TURNS:]
+
+
 class State(TypedDict, total=False):
     """Todo lo que entra acá se persiste en el checkpointer (msgpack), así
     que solo valores serializables: nada de DataFrames. El subconjunto se
@@ -69,6 +83,9 @@ class State(TypedDict, total=False):
     listing: list[dict]
     # "analysis" o "explore": de qué habla un seguimiento.
     last_kind: str
+    # Lo que se habló: [{"q": pregunta, "a": respuesta resumida}]. Con reducer:
+    # cada turno suma uno y el checkpointer lo conserva entre mensajes.
+    history: Annotated[list[dict], _keep_recent]
     answer: str
     trace: list[str]
 
@@ -109,6 +126,34 @@ def _sources(hits: pd.DataFrame) -> list[str]:
         if name not in out:
             out.append(name)
     return out
+
+
+def _brief(text: str, limit: int = HISTORY_CHARS) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rsplit(" ", 1)[0] + "…"
+
+
+def _history(state: State) -> str:
+    """La conversación previa para los prompts. Vacía en el primer turno,
+    así un turno suelto no carga texto de más."""
+    turns = state.get("history") or []
+    if not turns:
+        return ""
+    lines = "\n\n".join(f"Usuario: {t['q']}\nORBIT: {t['a']}" for t in turns)
+    return f"Conversación hasta ahora (lo más reciente al final):\n{lines}\n\n"
+
+
+def remembered(fn):
+    """Envuelve un nodo: si devuelve una respuesta, la anota en la historia.
+    Así ningún camino del grafo se olvida de recordar, ni los de plantilla."""
+    def node(state: State) -> State:
+        out = fn(state)
+        if out.get("answer") and state.get("question"):
+            out = {**out, "history": [{"q": state["question"], "a": _brief(out["answer"])}]}
+        return out
+    node.__name__ = fn.__name__
+    node.__doc__ = fn.__doc__
+    return node
 
 
 def _reference(question: str, k: int = 3) -> str:
@@ -273,7 +318,7 @@ def route(state: State) -> State:
     seguridad a una pregunta que nadie entendió.
     """
     try:
-        out = llm.call_structured(ROUTER.format(question=state["question"], history=""),
+        out = llm.call_structured(ROUTER.format(question=state["question"], history=_history(state)),
                                   RouterOutput)
         intent, confidence = out.intent, out.confidence
     except llm.LLMError:
@@ -296,6 +341,7 @@ def explain(state: State) -> State:
     """Redacta una respuesta de conocimiento con el LLM."""
     prompt = EXPLAIN.format(
         question=state["question"],
+        history=_history(state),
         kb_hits=state.get("kb_hits", "(sin fragmentos)"),
     )
     try:
@@ -320,6 +366,7 @@ def parse_filters(state: State) -> State:
     """
     prompt = FILTERS.format(
         question=state["question"],
+        history=_history(state),
         methods=", ".join(DISCOVERY_METHODS),
         columns="\n".join(f"- {c}: {d}" for c, d in NUMERIC.items()),
     )
@@ -465,6 +512,7 @@ def report(state: State) -> State:
         recommendations=_format_recommendations(state.get("recommendations", [])),
         observed_top=sum((r.get("jwst_obs") or 0) > 0 for r in scored[:10]),
         kb_hits=_reference(state["question"]),
+        history=_history(state),
     )
     try:
         answer, step = _call_llm(prompt), "report → respuesta generada"
@@ -537,6 +585,7 @@ def parse_query(state: State) -> State:
     """Traduce una pregunta de exploración a filtros, orden y cantidad."""
     prompt = EXPLORE_QUERY.format(
         question=state["question"],
+        history=_history(state),
         methods=", ".join(DISCOVERY_METHODS),
         columns="\n".join(f"- {c}: {d}" for c, d in NUMERIC.items()),
     )
@@ -569,7 +618,7 @@ def explore_report(state: State) -> State:
     listing = _format_listing(rows, q.get("sort_by"))
     prompt = EXPLORE.format(question=state["question"], filters=describe(q["conditions"]),
                             order=_order_text(q), total=q["total"], shown=len(rows), listing=listing,
-                            kb_hits=_reference(state["question"]))
+                            kb_hits=_reference(state["question"]), history=_history(state))
     try:
         answer, step = _call_llm(prompt), "explore_report → respuesta generada"
     except llm.LLMError:
@@ -594,7 +643,8 @@ def followup(state: State) -> State:
         context = (f"Última búsqueda: {describe(q['conditions'])}; orden: {_order_text(q)}; "
                    f"{q.get('total')} cumplen.\n" + _format_listing(state["listing"], q.get("sort_by")))
         try:
-            answer = _call_llm(FOLLOWUP.format(results=context, question=state["question"]))
+            answer = _call_llm(FOLLOWUP.format(results=context, question=state["question"],
+                                               history=_history(state)))
         except llm.LLMError:
             answer = ("No pude redactar la respuesta ahora (falló el modelo de lenguaje). "
                       "Esta es la última búsqueda:\n\n" + context)
@@ -610,7 +660,7 @@ def followup(state: State) -> State:
 
     context = (_format_scored(scored) + "\n\nSospechosos apartados (probables errores de dato):\n"
                + _format_suspects(state.get("suspects", [])))
-    prompt = FOLLOWUP.format(results=context, question=state["question"])
+    prompt = FOLLOWUP.format(results=context, question=state["question"], history=_history(state))
     try:
         answer = _call_llm(prompt)
     except llm.LLMError:
@@ -763,25 +813,26 @@ def after_score(state: State) -> str:
 def build_graph(checkpointer=None):
     g = StateGraph(State)
 
-    g.add_node("route", route)
-    g.add_node("greeting", greeting)
-    g.add_node("off_topic", off_topic)
-    g.add_node("kb_search", node_kb_search)
-    g.add_node("explain", explain)
-    g.add_node("parse_filters", parse_filters)
-    g.add_node("query", query)
-    g.add_node("relax", relax)
-    g.add_node("score", score)
-    g.add_node("observability", observability)
-    g.add_node("report", report)
-    g.add_node("followup", followup)
-    g.add_node("parse_query", parse_query)
-    g.add_node("explore", explore)
-    g.add_node("explore_report", explore_report)
-    g.add_node("no_matches", no_matches)
-    g.add_node("ask_user", ask_user)
-    g.add_node("cant_filter", cant_filter)
-    g.add_node("insufficient", insufficient)
+    # Todos los nodos pasan por remembered: el que responde, queda en la historia.
+    g.add_node("route", remembered(route))
+    g.add_node("greeting", remembered(greeting))
+    g.add_node("off_topic", remembered(off_topic))
+    g.add_node("kb_search", remembered(node_kb_search))
+    g.add_node("explain", remembered(explain))
+    g.add_node("parse_filters", remembered(parse_filters))
+    g.add_node("query", remembered(query))
+    g.add_node("relax", remembered(relax))
+    g.add_node("score", remembered(score))
+    g.add_node("observability", remembered(observability))
+    g.add_node("report", remembered(report))
+    g.add_node("followup", remembered(followup))
+    g.add_node("parse_query", remembered(parse_query))
+    g.add_node("explore", remembered(explore))
+    g.add_node("explore_report", remembered(explore_report))
+    g.add_node("no_matches", remembered(no_matches))
+    g.add_node("ask_user", remembered(ask_user))
+    g.add_node("cant_filter", remembered(cant_filter))
+    g.add_node("insufficient", remembered(insufficient))
 
     g.set_entry_point("route")
 
