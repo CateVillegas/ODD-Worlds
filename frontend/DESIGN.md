@@ -1,6 +1,6 @@
 # Sistema de diseño de Odd Worlds — "Noche estrellada"
 
-Cielo de noche con un toque de fantasía: índigo profundo, violeta y cian de neón, títulos en serif y las imágenes del JWST como escenario. Reemplaza a la dirección "Catálogo" (papel y tinta). Por qué se cambió: [`docs/diseno/README.md`](../docs/diseno/README.md) y la bitácora.
+Cielo de noche con un toque de fantasía, tratado como una publicación: arte de NASA/JPL y fotos del JWST a pantalla completa, títulos en serif, filetes dorados, numeración y mucho aire. Reemplaza a la dirección "Catálogo" (papel y tinta). Por qué se cambió: [`docs/diseno/README.md`](../docs/diseno/README.md) y la bitácora.
 
 Todo el estilo vive en [`app/globals.css`](app/globals.css). Los componentes usan sus clases; no hay librería de componentes.
 
@@ -9,7 +9,8 @@ Todo el estilo vive en [`app/globals.css`](app/globals.css). Los componentes usa
 1. **Primero se usa, después se lee.** La portada es la herramienta: una frase, el buscador grande y ejemplos para tocar. Las explicaciones viven en páginas aparte de la barra lateral, a las que se va cuando aparece una duda.
 2. **Lo visual cuenta la historia con datos de verdad.** La galaxia de la portada y el astrolabio de "La historia" dibujan los planetas reales del catálogo. Los colores salen de `/population` (rareza, dudoso, JWST), nunca de una lista elegida a mano.
 3. **Lo ilustrado se declara.** El planeta 3D y el tránsito son dibujos hechos con números (color por temperatura, tamaño por radio, tránsito a escala), y lo dicen al pie. Las fotos del JWST llevan su crédito visible.
-4. **La confianza sigue a la vista.** Lo que se entendió, cuántos planetas se analizaron, qué se aflojó y qué dato es calculado o dudoso nunca queda escondido en un párrafo.
+4. **Nada de la receta genérica.** Sin degradados violeta a rosa en botones ni textos, sin tarjetas de vidrio por todos lados, sin íconos de un set cualquiera, sin nubes de partículas violetas. Es lo que hace que una página parezca una más de las miles hechas con IA.
+5. **La confianza sigue a la vista.** Lo que se entendió, cuántos planetas se analizaron, qué se aflojó y qué dato es calculado o dudoso nunca queda escondido en un párrafo.
 
 ## Color
 
@@ -22,11 +23,17 @@ Todo el estilo vive en [`app/globals.css`](app/globals.css). Los componentes usa
 | `--signal` | `#f0559a` | **lo raro**: puntos raros, planeta elegido, "por encima de lo típico". Es el único color que significa "raro". |
 | `--cool` | `#3aa0f0` | "por debajo de lo típico" y JWST |
 | `--ok` / `--warn` / `--bad` | `#5fe0a0` / `#f5c060` / `#ff6b6b` | estados de calidad |
-| `--gold` | `#e3c07f` | solo adorno (el astrolabio, filetes de capítulo). **Nunca codifica un dato.** |
+| `--gold` / `--gold-line` | `#e3c07f` | solo adorno: la marca, filetes, numeración, el astrolabio. **Nunca codifica un dato.** |
+| `--ivory` | `#f4ead2` | títulos grandes y el botón principal |
 
 - El par `--signal` / `--cool` es el par divergente de la atribución. Se validó sobre la superficie oscura con el validador de la guía de visualización (daltonismo, contraste, banda de luminosidad). El par anterior de neón más brillante fallaba la banda de luminosidad.
 - El texto va en tintas, nunca en el color de un dato: el color va en el marcador de al lado.
 - Los estados de calidad se distinguen también por **forma**: círculo lleno (medido), anillo (calculado), anillo punteado (sin error), triángulo (dudoso).
+
+## Marca
+
+- **Símbolo:** un sistema dibujado como astrolabio, en línea dorada fina: una estrella, una órbita inclinada con planetas sobre ella y **uno solo fuera de la órbita, en rosa**. Es el producto en un dibujo: el mundo raro. Está en `components/logo.tsx` y, simplificado, en `app/icon.svg` (favicon).
+- **Logotipo:** *Odd* en Cormorant itálica rosada + Worlds en Cormorant recta marfil, con la bajada "mundos fuera de órbita" en versalitas doradas.
 
 ## Tipografía
 
@@ -51,9 +58,12 @@ Barra lateral (arriba, como pestañas, en el celular):
 
 ## Componentes
 
-- **Paneles de vidrio** para agrupar (ficha, editor de filtros, tarjetas de ayuda); filetes finos para separar filas.
-- **Botón principal** con degradado violeta a rosa; el resto, borde fino y fondo transparente. Deshabilitado sigue visible.
-- **Chips de pregunta**: cada ejemplo es un botón; leer una idea y probarla es un clic.
+- **Portada en tres movimientos:** I, el héroe a pantalla completa (sistema K2-138) con el título arriba, la estrella del cuadro en el medio y el buscador abajo, más tres cifras reales; II, el mapa (la galaxia, en marfil y azul pálido con órbitas doradas, dentro de esquinas de encuadre); III, las tres maneras de preguntar como arcos con íconos de línea dorada dibujados para esta marca.
+- **Páginas de ayuda:** cabecera con arte a todo el ancho y título en serif; contenido en columnas separadas por filetes, con numeración romana.
+- **Barra lateral como índice:** números dorados en mono, filetes entre ítems, el activo marcado con ✦. Sin íconos genéricos ni bloques resaltados.
+- **Botón principal** marfil sólido; el resto, borde fino transparente que se vuelve dorado al pasar. Deshabilitado sigue visible.
+- **Ejemplos como lista editorial:** número dorado, pregunta en serif itálica y una flecha que aparece al pasar. Cada ejemplo es un botón: leer una idea y probarla es un clic.
+- **Paneles de vidrio** solo donde agrupan datos (ficha, editor de filtros); filetes finos para separar filas.
 - **Etiquetas de contexto** (enana marrón, período ultracorto, super-puff): texto chico en `--ink-2`, nunca en rosa. El rosa es solo para "raro"; una etiqueta dice *qué clase* de raro, no cuánto.
 - **Valores no usados:** si una variable no entró al modelo (la calculó el archivo), se dice con texto ("calculada por el archivo · no se usa"), no con una barra en cero: un cero diría "típico".
 - **Gráficos:** marcas finas, grilla tenue, la población en violeta apagado, el planeta elegido en `--signal` con rótulo directo.

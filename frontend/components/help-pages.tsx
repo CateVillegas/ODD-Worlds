@@ -8,6 +8,23 @@ import { ANALYSIS_EXAMPLES } from "@/components/hero"
 // no lee antes de probar; vuelve acá cuando un resultado le genera una duda.
 // Cada pregunta de ejemplo es un botón: leer una idea y probarla es un clic.
 
+// Cabecera de página: arte a todo el ancho con el título encima, como las
+// portadas de "La historia". El crédito va siempre visible.
+function Banner({ img, pos, credit, eyebrow, title, lede }: { img: string; pos?: string; credit: string; eyebrow: string; title: React.ReactNode; lede?: string }) {
+  return (
+    <header className="banner">
+      <img src={img} alt="" style={{ objectPosition: pos ?? "50% 50%" }} />
+      <div className="banner-scrim" />
+      <div className="banner-copy">
+        <span className="eyebrow gold">{eyebrow}</span>
+        <h1>{title}</h1>
+        {lede && <p>{lede}</p>}
+      </div>
+      <p className="credit">{credit}</p>
+    </header>
+  )
+}
+
 const KNOWLEDGE_EXAMPLES = [
   "¿Qué es el TSM y por qué importa?",
   "¿Por qué casi no hay planetas de entre 1,5 y 2 radios terrestres?",
@@ -17,49 +34,66 @@ const KNOWLEDGE_EXAMPLES = [
 const FOLLOWUP_EXAMPLES = ["¿Por qué el primero es raro?", "¿Cuáles apartaste por dato dudoso y por qué?"]
 
 export function IdeasPage({ busy, canFollowUp, onAsk }: { busy: boolean; canFollowUp: boolean; onAsk: (q: string) => void }) {
-  const card = (eyebrow: string, title: string, text: string, qs: string[], disabled = false) => (
-    <div className="card">
-      <span className="eyebrow">{eyebrow}</span>
-      <h3>{title}</h3>
-      <p>{text}</p>
-      <div className="qs">
-        {qs.map((q) => (
-          <button key={q} className="chip-q" disabled={busy || disabled} onClick={() => onAsk(q)}>
-            {q}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
+  const groups: { n: string; title: string; sub: string; text: string; qs: string[]; off?: boolean }[] = [
+    {
+      n: "I",
+      title: "Analizar",
+      sub: "los más raros de un grupo",
+      text: "Por radio, masa, densidad, período, temperatura, excentricidad o método de descubrimiento. Si quedan menos de 100 planetas, aflojo los filtros y te aviso.",
+      qs: ANALYSIS_EXAMPLES,
+    },
+    {
+      n: "II",
+      title: "Entender",
+      sub: "qué significa cada cosa",
+      text: "Conceptos y columnas del catálogo, respondidos con páginas de la NASA y la documentación del archivo.",
+      qs: KNOWLEDGE_EXAMPLES,
+    },
+    {
+      n: "III",
+      title: "Repreguntar",
+      sub: "sobre el último resultado",
+      text: canFollowUp
+        ? "Pregunto sobre lo que ya calculé, sin volver a correr el modelo."
+        : "Después de un análisis: pregunto sobre lo que ya calculé, sin volver a correr el modelo.",
+      qs: FOLLOWUP_EXAMPLES,
+      off: !canFollowUp,
+    },
+  ]
   return (
-    <section>
-      <header className="page-head">
-        <span className="eyebrow">Ideas para preguntar</span>
-        <h1>Tres cosas que podés pedir</h1>
-        <p>Tocá cualquier pregunta para probarla.</p>
-      </header>
-      <div className="cards">
-        {card(
-          "Analizar",
-          "Los más raros de un grupo",
-          "Por radio, masa, densidad, período, temperatura, excentricidad o método de descubrimiento. Si quedan menos de 100 planetas, aflojo los filtros y te aviso.",
-          ANALYSIS_EXAMPLES,
-        )}
-        {card(
-          "Entender",
-          "Qué significa cada cosa",
-          "Conceptos y columnas del catálogo, respondidos con páginas de la NASA y la documentación del archivo.",
-          KNOWLEDGE_EXAMPLES,
-        )}
-        {card(
-          "Repreguntar",
-          "Sobre el último resultado",
-          canFollowUp
-            ? "Pregunto sobre lo que ya calculé, sin volver a correr el modelo."
-            : "Disponible después de un análisis: pregunto sobre lo que ya calculé, sin volver a correr el modelo.",
-          FOLLOWUP_EXAMPLES,
-          !canFollowUp,
-        )}
+    <section className="page">
+      <Banner
+        img="/art/kepler-16b.webp"
+        pos="50% 88%"
+        credit="Kepler-16b y sus dos soles (ilustración) · NASA/JPL-Caltech"
+        eyebrow="Ideas para preguntar"
+        title={
+          <>
+            Tres maneras de <em>preguntar</em>
+          </>
+        }
+        lede="Tocá cualquier pregunta para probarla."
+      />
+      <div className="realms">
+        {groups.map((g) => (
+          <div className="realm" key={g.n}>
+            <span className="realm-n">{g.n}</span>
+            <h2>{g.title}</h2>
+            <i className="realm-sub">{g.sub}</i>
+            <p>{g.text}</p>
+            <ol className="examples">
+              {g.qs.map((q, k) => (
+                <li key={q}>
+                  <button disabled={busy || g.off} onClick={() => onAsk(q)}>
+                    <span className="ex-n">{String(k + 1).padStart(2, "0")}</span>
+                    <span className="ex-q">{q}</span>
+                    <span className="ex-go" aria-hidden="true">→</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
       </div>
     </section>
   )
@@ -118,17 +152,26 @@ export function GuidePage() {
       </p>,
     ],
   ]
+  const roman = ["I", "II", "III", "IV", "V"]
   return (
-    <section>
-      <header className="page-head">
-        <span className="eyebrow">Cómo leer los resultados</span>
-        <h1>Qué quiere decir cada número</h1>
-      </header>
+    <section className="page">
+      <Banner
+        img="/art/pilares.webp"
+        pos="50% 35%"
+        credit="Pilares de la Creación · JWST · NASA, ESA, CSA, STScI; J. DePasquale, A. Koekemoer, A. Pagan (STScI)"
+        eyebrow="Cómo leer los resultados"
+        title={
+          <>
+            Qué quiere decir <em>cada número</em>
+          </>
+        }
+      />
       <div className="guide">
-        {rows.map(([t, body]) => (
-          <div className="card" key={t}>
-            <h3>{t}</h3>
-            <div>{body}</div>
+        {rows.map(([t, body], i) => (
+          <div className="guide-row" key={t}>
+            <span className="realm-n">{roman[i]}</span>
+            <h2>{t}</h2>
+            <div className="guide-body">{body}</div>
           </div>
         ))}
       </div>
@@ -150,45 +193,50 @@ export function DataPage({ population }: { population: Population | null }) {
   const rare = population?.rarity?.filter((r) => r != null && r >= 0.98).length
   const doubtful = population?.rarity?.filter((r) => r == null).length
   return (
-    <section>
-      <header className="page-head">
-        <span className="eyebrow">Los datos</span>
-        <h1>De dónde sale todo</h1>
-        <p>
-          Del catálogo público de la NASA, descargado una vez y guardado. El sistema no sale a internet mientras responde,
-          y el modelo de lenguaje no aporta ningún dato: solo interpreta la pregunta y redacta con los números.
+    <section className="page">
+      <Banner
+        img="/art/trappist-1-planetas.webp"
+        pos="30% 50%"
+        credit="Los siete planetas de TRAPPIST-1 (ilustración) · NASA/JPL-Caltech"
+        eyebrow="Los datos"
+        title={
+          <>
+            De dónde <em>sale todo</em>
+          </>
+        }
+        lede="Del catálogo público de la NASA, descargado una vez y guardado. El modelo de lenguaje no aporta ningún dato: interpreta la pregunta y redacta con los números."
+      />
+      <dl className="facts">
+        <div>
+          <dd>{total != null ? fmt(total, 0) : "—"}</dd>
+          <dt>planetas con período, tamaño y temperatura para comparar</dt>
+        </div>
+        <div>
+          <dd className="pink">{rare != null ? fmt(rare, 0) : "—"}</dd>
+          <dt>el 2% más raro del catálogo entero</dt>
+        </div>
+        <div>
+          <dd>{doubtful != null ? fmt(doubtful, 0) : "—"}</dd>
+          <dt>sin rareza: dato dudoso o sin lo medido para compararlos</dt>
+        </div>
+      </dl>
+      <div className="sources-wrap">
+        <span className="eyebrow gold">Fuentes</span>
+        <ol className="sources">
+          {SOURCES.map(([label, url], i) => (
+            <li key={url}>
+              <span className="ex-n">{String(i + 1).padStart(2, "0")}</span>
+              <a href={url} target="_blank" rel="noreferrer">
+                {label}
+              </a>
+            </li>
+          ))}
+        </ol>
+        <p className="caption">
+          Descarga del catálogo: {population?.catalog.downloaded_utc?.slice(0, 10) ?? "—"}. Las imágenes son de NASA/JPL y
+          ESA/Webb, con su crédito junto a cada una.
         </p>
-      </header>
-      <div className="facts">
-        <div className="fact">
-          <span className="eyebrow">Planetas</span>
-          <b className="mono">{total != null ? fmt(total, 0) : "—"}</b>
-          <span>con período, radio o masa y temperatura para comparar</span>
-        </div>
-        <div className="fact">
-          <span className="eyebrow">Más raros</span>
-          <b className="mono" style={{ color: "var(--signal)" }}>{rare != null ? fmt(rare, 0) : "—"}</b>
-          <span>el 2% más raro del catálogo entero (los puntos rosas de la portada)</span>
-        </div>
-        <div className="fact">
-          <span className="eyebrow">Sin rareza</span>
-          <b className="mono">{doubtful != null ? fmt(doubtful, 0) : "—"}</b>
-          <span>con dato dudoso (confirmación discutida o error enorme) o sin lo medido para compararlos</span>
-        </div>
       </div>
-      <h3 className="section">Fuentes</h3>
-      <ul className="sources">
-        {SOURCES.map(([label, url]) => (
-          <li key={url}>
-            <a href={url} target="_blank" rel="noreferrer">
-              {label}
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p className="caption">
-        Descarga del catálogo: {population?.catalog.downloaded_utc?.slice(0, 10) ?? "—"}.
-      </p>
     </section>
   )
 }

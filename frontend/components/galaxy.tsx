@@ -91,8 +91,8 @@ export function Galaxy({ population }: { population: Population | null }) {
     const size = new Float32Array(idx.length)
     const rare = new Float32Array(idx.length)
     const phase = new Float32Array(idx.length)
-    const cold = new THREE.Color("#5b7cff")
-    const warm = new THREE.Color("#c9b8ff")
+    const cold = new THREE.Color("#8fb4ff")
+    const warm = new THREE.Color("#f4ead2")
     const pink = new THREE.Color("#f0559a")
     const tmp = new THREE.Color()
     idx.forEach((i, k) => {
@@ -127,13 +127,13 @@ export function Galaxy({ population }: { population: Population | null }) {
     group.add(points)
 
     // Nebulosa detrás de la nube y dos órbitas: decorado.
-    const neb = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(124,92,255,0.55)", "rgba(124,92,255,0)"), blending: THREE.AdditiveBlending, depthWrite: false }))
+    const neb = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(120,140,255,0.12)", "rgba(120,140,255,0)"), blending: THREE.AdditiveBlending, depthWrite: false }))
     neb.scale.set(14, 14, 1)
-    const neb2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(240,85,154,0.3)", "rgba(240,85,154,0)"), blending: THREE.AdditiveBlending, depthWrite: false }))
+    const neb2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(240,85,154,0.08)", "rgba(240,85,154,0)"), blending: THREE.AdditiveBlending, depthWrite: false }))
     neb2.scale.set(8, 8, 1)
     neb2.position.set(2, 1.5, -1)
     group.add(neb, neb2)
-    for (const [rx, rz, tilt, color] of [[6.2, 3.4, 0.35, "#9d8cff"], [7.4, 4.6, -0.2, "#67e8f9"]] as const) {
+    for (const [rx, rz, tilt, color] of [[6.2, 3.4, 0.35, "#e3c07f"], [7.4, 4.6, -0.2, "#e3c07f"]] as const) {
       const curve = new THREE.EllipseCurve(0, 0, rx, rz, 0, Math.PI * 2)
       const g = new THREE.BufferGeometry().setFromPoints(curve.getPoints(160).map((p) => new THREE.Vector3(p.x, 0, p.y)))
       const line = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.22 }))
@@ -215,7 +215,7 @@ export function Galaxy({ population }: { population: Population | null }) {
             los {rareCount ? fmt(rareCount, 0) : ""} más raros
           </span>
           <span>
-            <span className="dot" style={{ background: "#9d8cff" }} />
+            <span className="dot" style={{ background: "#f4ead2" }} />
             cada punto es un planeta real
           </span>
           <span>ancho: período · alto: radio · fondo: temperatura · arrastrá para girar</span>

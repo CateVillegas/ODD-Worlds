@@ -152,7 +152,7 @@ export function Workspace() {
   else if (view === "ideas") body = <IdeasPage busy={busy} canFollowUp={hasAnalysis} onAsk={ask} />
   else if (view === "guia") body = <GuidePage />
   else if (view === "datos") body = <DataPage population={population} />
-  else if (turns.length === 0) body = <Hero population={population} busy={busy} onAsk={ask} onAnalyze={analyze} />
+  else if (turns.length === 0) body = <Hero population={population} busy={busy} onAsk={ask} onAnalyze={analyze} onView={go} />
   else
     body = (
       <>
