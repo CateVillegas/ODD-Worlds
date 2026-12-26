@@ -4,6 +4,8 @@ import { forwardRef, useMemo } from "react"
 import type { Condition, Population, Result } from "@/lib/types"
 import { LENS, VARS, drivers, fmt, fmtAuto, maskFromConditions, methodLabel } from "@/lib/format.mjs"
 import { QualityBadge, rarity } from "@/components/analysis-view"
+import { PlanetOrb } from "@/components/planet-orb"
+import { Transit } from "@/components/transit"
 
 type Var = keyof typeof VARS
 const Z_MAX = 8 // tope visual de las barras; el valor exacto va al lado
@@ -25,11 +27,17 @@ export const PlanetCard = forwardRef<
 
   return (
     <aside className="ficha" ref={ref} aria-label={`Ficha de ${planet.pl_name}`}>
-      <p className="eyebrow">Ficha</p>
-      <h3>{planet.pl_name}</h3>
-      <p className="meta">
-        {planet.hostname} · {methodLabel(planet.discoverymethod)} · {planet.disc_year}
-      </p>
+      <div className="ficha-top">
+        <div>
+          <p className="eyebrow">Ficha</p>
+          <h3>{planet.pl_name}</h3>
+          <p className="meta">
+            {planet.hostname} · {methodLabel(planet.discoverymethod)} · {planet.disc_year}
+          </p>
+        </div>
+        <PlanetOrb name={planet.pl_name} radius={(planet.pl_rade as number) ?? null} teq={(planet.pl_eqt as number) ?? null} />
+      </div>
+      <p className="caption">Ilustración: color por temperatura, tamaño por radio. No es una imagen del planeta.</p>
       <div className="flags">
         <QualityBadge status={planet.quality_status} lens={planet.compared_on} />
         {planet.jwst_obs > 0 ? (
@@ -101,6 +109,15 @@ export const PlanetCard = forwardRef<
           ) : (
             <p className="caption">El gráfico necesita la población del catálogo, que no se pudo cargar.</p>
           )}
+        </>
+      )}
+
+      {/* El tránsito solo tiene sentido si el planeta transita: o se
+          descubrió así, o el archivo le calculó TSM (que lo supone). */}
+      {(planet.discoverymethod === "Transit" || planet.pl_tsm != null) && (
+        <>
+          <h4>Cuando pasa delante de su estrella</h4>
+          <Transit plRade={(planet.pl_rade as number) ?? null} stRad={planet.st_rad ?? null} stTeff={planet.st_teff ?? null} />
         </>
       )}
 

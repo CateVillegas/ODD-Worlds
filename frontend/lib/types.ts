@@ -23,6 +23,8 @@ export type Result = {
   pl_tsm: number | null
   pl_esm?: number | null
   jwst_obs: number
+  st_rad?: number | null // radio de la estrella (R☉): escala del tránsito
+  st_teff?: number | null // temperatura de la estrella (K): color del disco
   [column: string]: string | string[] | number | null | undefined
 }
 
@@ -59,6 +61,9 @@ export type Population = {
   pl_name: string[]
   discoverymethod: string[]
   columns: Record<string, (number | null)[]>
+  rarity?: (number | null)[] // percentil en el catálogo entero; null = dato dudoso
+  suspect?: boolean[] // confirmación discutida o incertidumbre enorme
+  jwst?: boolean[] // ya tiene observaciones del JWST aprobadas
 }
 
 export type Turn = {

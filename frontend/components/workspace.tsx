@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ChatResponse, Condition, Population, Turn } from "@/lib/types"
-import { describeCondition, fmt } from "@/lib/format.mjs"
+import { describeCondition } from "@/lib/format.mjs"
 import { retryTurn } from "@/lib/turns.mjs"
-import { Intro } from "@/components/intro"
 import { TurnView } from "@/components/turn-view"
-import { AskBar } from "@/components/ask-bar"
+import { SearchBox } from "@/components/search-box"
+import { Sidebar, type View } from "@/components/sidebar"
+import { Hero } from "@/components/hero"
+import { DataPage, GuidePage, IdeasPage } from "@/components/help-pages"
+import { Sky } from "@/components/sky"
+import { StoryPage } from "@/components/story"
 
 // Una sesión es una lista de turnos (pregunta + lo que devolvió el sistema),
 // como un cuaderno de observación: se agrega hacia abajo y lo anterior queda.
@@ -15,6 +19,7 @@ export function Workspace() {
   const [turns, setTurns] = useState<Turn[]>([])
   const [threadId, setThreadId] = useState("")
   const [population, setPopulation] = useState<Population | null>(null)
+  const [view, setView] = useState<View>("explorar")
   const lastTurnRef = useRef<HTMLElement | null>(null)
   const busy = turns.some((t) => t.status === "loading")
   const hasAnalysis = turns.some((t) => t.analysis?.status === "scored")
@@ -74,6 +79,7 @@ export function Workspace() {
     const q = question.trim()
     if (!q || busy) return
     const id = crypto.randomUUID()
+    setView("explorar")
     setTurns((prev) => [...prev, { id, question: q, status: "loading" }])
     run(id, { question: q })
   }
@@ -84,6 +90,7 @@ export function Workspace() {
     const question = filters.length
       ? "Filtros: " + filters.map((c) => describeCondition(c)).join(" · ")
       : "Todo el catálogo"
+    setView("explorar")
     setTurns((prev) => [...prev, { id, question, filters, status: "loading" }])
     run(id, { question, filters })
   }
@@ -98,6 +105,7 @@ export function Workspace() {
   function reset() {
     setTurns([])
     setThreadId("")
+    setView("explorar")
     window.scrollTo({ top: 0 })
   }
 
@@ -110,6 +118,9 @@ export function Workspace() {
     const params = new URLSearchParams(window.location.search)
     const q = params.get("q")
     const f = params.get("f")
+    // ?v=historia abre esa sección: un link puede llevar directo al relato.
+    const v = params.get("v")
+    if (v === "historia" || v === "ideas" || v === "guia" || v === "datos") setView(v)
     if (f) {
       askedFromUrl.current = true
       try {
@@ -128,50 +139,70 @@ export function Workspace() {
     lastTurnRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
   }, [turns.length])
 
-  const complete = population?.pl_name.length
+  function go(v: View) {
+    setView(v)
+    window.scrollTo({ top: 0 })
+  }
+
+  // Explorar es la herramienta: sin turnos, la portada con el buscador
+  // grande; con turnos, el buscador queda fijo arriba de los resultados (abajo
+  // pasaba desapercibido) y debajo se acumulan las respuestas.
+  let body: React.ReactNode
+  if (view === "historia") body = <StoryPage population={population} busy={busy} onView={go} onAsk={ask} />
+  else if (view === "ideas") body = <IdeasPage busy={busy} canFollowUp={hasAnalysis} onAsk={ask} />
+  else if (view === "guia") body = <GuidePage />
+  else if (view === "datos") body = <DataPage population={population} />
+  else if (turns.length === 0) body = <Hero population={population} busy={busy} onAsk={ask} onAnalyze={analyze} />
+  else
+    body = (
+      <>
+        <div className="searchbar">
+          <SearchBox
+            busy={busy}
+            placeholder={hasAnalysis ? "Otro grupo, o una pregunta sobre este resultado…" : "Otra pregunta…"}
+            onAsk={ask}
+          />
+          {hasAnalysis && !busy && (
+            <div className="hints">
+              <span className="muted">Sobre el último resultado:</span>
+              <button className="chip-q ghost" onClick={() => ask("¿Por qué el primero es raro?")}>
+                ¿por qué el primero es raro?
+              </button>
+              <button className="chip-q ghost" onClick={() => ask("¿Cuáles apartaste por dato dudoso y por qué?")}>
+                ¿cuáles apartaste y por qué?
+              </button>
+            </div>
+          )}
+        </div>
+        {turns.map((t, i) => (
+          <TurnView
+            key={t.id}
+            ref={i === turns.length - 1 ? lastTurnRef : undefined}
+            turn={t}
+            population={population}
+            busy={busy}
+            onRetry={() => retry(t.id)}
+            onAsk={ask}
+            onAnalyze={analyze}
+          />
+        ))}
+      </>
+    )
+
   return (
     <>
-      <div className="page">
-        <header className="brand">
-          <div className="wordmark">
-            <span className="mark" aria-hidden="true" />
-            Odd Worlds
-          </div>
-          <p className="tagline">Exoplanetas raros, observables y que nadie pidió mirar todavía</p>
-          <div className="brand-end">
-            <span className="stamp">
-              NASA Exoplanet Archive
-              {population?.catalog.downloaded_utc && ` · ${population.catalog.downloaded_utc.slice(0, 10)}`}
-              {complete != null && ` · ${fmt(complete, 0)} planetas`}
-            </span>
-            {turns.length > 0 && (
-              <button className="btn" onClick={reset} disabled={busy}>
-                Nueva sesión
-              </button>
-            )}
-          </div>
-        </header>
-
-        <main>
-          {turns.length === 0 ? (
-            <Intro complete={complete} onAsk={ask} onAnalyze={analyze} />
-          ) : (
-            turns.map((t, i) => (
-              <TurnView
-                key={t.id}
-                ref={i === turns.length - 1 ? lastTurnRef : undefined}
-                turn={t}
-                population={population}
-                busy={busy}
-                onRetry={() => retry(t.id)}
-                onAsk={ask}
-                onAnalyze={analyze}
-              />
-            ))
-          )}
-        </main>
+      <Sky />
+      <div className="shell">
+        <Sidebar
+          view={view}
+          onView={go}
+          population={population}
+          canReset={turns.length > 0}
+          busy={busy}
+          onReset={reset}
+        />
+        <main className="content">{body}</main>
       </div>
-      <AskBar busy={busy} hasAnalysis={hasAnalysis} empty={turns.length === 0} onAsk={ask} />
     </>
   )
 }
