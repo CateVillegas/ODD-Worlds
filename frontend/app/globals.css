@@ -136,6 +136,9 @@ a:hover { text-decoration-color: var(--cyan); }
 .search.big { padding: 9px 9px 9px 26px; }
 .search.big input { font-size: 19px; }
 .search.big .btn-solid { padding: 15px 30px; font-size: 14px; letter-spacing: 0.04em; }
+/* Vacío, el botón queda como contorno dorado en vez de un gris apagado que
+   parece roto; se vuelve marfil sólido apenas hay algo para buscar. */
+.search .btn-solid:disabled { opacity: 1; background: transparent; border-color: var(--gold-line); color: var(--gold); }
 .searchbar { position: sticky; top: 0; z-index: 20; padding: 16px 12px 22px; margin: 0 -12px;
   /* Opaco hasta debajo de las sugerencias: lo que pasa por debajo no se lee a través. */
   background: linear-gradient(180deg, rgba(5, 4, 26, 0.97) 0%, rgba(5, 4, 26, 0.95) 86%, rgba(5, 4, 26, 0) 100%); backdrop-filter: blur(8px); }
@@ -150,24 +153,23 @@ a:hover { text-decoration-color: var(--cyan); }
 
 /* ── portada: tres movimientos ──────────────────────────────── */
 .home { margin: 0 -44px; }
-/* I. Héroe a pantalla completa: el arte manda, el texto se apoya en la
-   parte oscura del cuadro (abajo y a la derecha del sistema K2-138). */
-.home-hero { position: relative; height: 100vh; min-height: 680px; overflow: hidden; }
-.home-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 28% 42%; animation: drift 40s ease-in-out infinite alternate; }
+/* I. Héroe: texto a la izquierda en flujo normal, arte como panel a la
+   derecha que se funde con la noche. Nada va posicionado encima del cuadro,
+   así no se pisa en pantallas bajas (notebook con zoom) ni en altas. */
+.home-hero { position: relative; min-height: max(100vh, 620px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); align-items: center; overflow: hidden; }
+.home-art { position: absolute; top: 0; right: 0; bottom: 0; width: 64%; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.35) 30%, #000 58%), linear-gradient(0deg, transparent 0%, #000 22%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.35) 30%, #000 58%), linear-gradient(0deg, transparent 0%, #000 22%); mask-composite: intersect; }
+.home-art img { width: 100%; height: 100%; object-fit: cover; object-position: 18% 50%; animation: drift 40s ease-in-out infinite alternate; }
 @keyframes drift { to { transform: scale(1.06) translate(-1%, -1%); } }
-.home-scrim { position: absolute; inset: 0;
-  background:
-    linear-gradient(0deg, rgba(5, 4, 26, 0.96) 0%, rgba(5, 4, 26, 0.55) 34%, rgba(5, 4, 26, 0) 60%),
-    linear-gradient(270deg, rgba(5, 4, 26, 0.7) 0%, rgba(5, 4, 26, 0) 45%); }
-.home-copy { position: absolute; right: 5%; top: 10%; bottom: 7%; width: min(600px, 52%); z-index: 2; display: flex; flex-direction: column; justify-content: space-between; }
-/* El título arriba y el buscador abajo: la estrella del cuadro queda en el medio, a la vista. */
-.home-copy h1 { font: 300 clamp(44px, 4.6vw, 72px)/0.98 var(--serif); color: var(--ivory); margin: 18px 0 0; letter-spacing: -0.01em; text-shadow: 0 2px 30px rgba(5, 4, 26, 0.7); }
+.home-copy { position: relative; z-index: 2; padding: clamp(28px, 7vh, 80px) 0 clamp(28px, 6vh, 64px) 84px; max-width: clamp(560px, 44vw, 780px); }
+.home-copy h1 { font: 300 clamp(40px, min(4.4vw, 8.2vh), 74px)/0.98 var(--serif); color: var(--ivory); margin: clamp(12px, 2vh, 20px) 0 clamp(18px, 3.5vh, 34px); letter-spacing: -0.01em; }
 .home-copy h1 em, .sec-head h2 em, .banner h1 em { font-style: italic; color: #ffc9df; }
 .examples { list-style: none; padding: 0; margin: 16px 0 0; }
 .examples li { border-bottom: 1px solid var(--line); }
-.examples button { display: grid; grid-template-columns: 34px minmax(0, 1fr) 24px; align-items: baseline; width: 100%; gap: 6px; text-align: left; padding: 10px 2px; background: none; border: 0; color: var(--ink); cursor: pointer; transition: padding 0.25s, color 0.2s; }
+.examples button { display: grid; grid-template-columns: 34px minmax(0, 1fr) 24px; align-items: baseline; width: 100%; gap: 6px; text-align: left; padding: clamp(7px, 1.2vh, 10px) 2px; background: none; border: 0; color: var(--ink); cursor: pointer; transition: padding 0.25s, color 0.2s; }
 .ex-n { font: 11px var(--mono); color: var(--gold); }
-.ex-q { font: italic 400 19px/1.25 var(--serif); }
+.ex-q { font: italic 400 clamp(16px, 2.3vh, 19px)/1.25 var(--serif); }
 .ex-go { color: var(--gold); opacity: 0; transform: translateX(-6px); transition: all 0.25s; justify-self: end; }
 .examples button:hover:not(:disabled) { padding-left: 10px; color: var(--ivory); }
 .examples button:hover:not(:disabled) .ex-go { opacity: 1; transform: none; }
@@ -176,9 +178,9 @@ a:hover { text-decoration-color: var(--cyan); }
 .linkgold { background: none; border: 0; padding: 0; font: 500 13px var(--sans); color: var(--gold); cursor: pointer; border-bottom: 1px solid var(--gold-line); }
 .linkgold:hover { color: var(--ivory); border-color: var(--ivory); }
 .linkgold:disabled { opacity: 0.4; cursor: default; }
-.home-stats { position: absolute; left: 44px; bottom: 7%; display: flex; gap: 28px; z-index: 2; }
+.home-stats { display: flex; gap: 32px; margin-top: clamp(22px, 4.5vh, 44px); }
 .home-stats div, .facts div { display: flex; flex-direction: column-reverse; border-top: 1px solid var(--gold-line); padding-top: 12px; min-width: 96px; }
-.home-stats dd, .facts dd { font: 300 44px/1 var(--serif); color: var(--ivory); }
+.home-stats dd, .facts dd { font: 300 clamp(32px, 5vh, 44px)/1 var(--serif); color: var(--ivory); }
 .home-stats dt, .facts dt { font: 10.5px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); margin-top: 8px; max-width: 16em; }
 .home-hero .credit { right: 24px; bottom: 14px; }
 /* II y III */
@@ -187,8 +189,17 @@ a:hover { text-decoration-color: var(--cyan); }
 .sec-head.center .eyebrow.gold::before { content: ""; width: 44px; height: 1px; background: var(--gold); opacity: 0.6; }
 .sec-head h2 { font: 300 clamp(38px, 4vw, 58px)/1.02 var(--serif); color: var(--ivory); margin: 16px 0 14px; }
 .sec-head p { color: var(--ink-2); font-size: 16px; max-width: 52ch; }
-.home-map { padding: 110px 0 40px; position: relative; }
-.map-frame { position: relative; margin: 30px 44px 0; }
+.home-map { padding: clamp(48px, 10vh, 110px) 0 40px; position: relative; }
+/* En pantallas anchas el título y la explicación van lado a lado: así el
+   encabezado ocupa poco alto y el mapa entra entero aun en una notebook. */
+@media (min-width: 1100px) {
+  .home-map .sec-head { max-width: none; display: grid; grid-template-columns: auto minmax(0, 46ch); column-gap: 56px; align-items: end; }
+  .home-map .sec-head .eyebrow { grid-column: 1 / -1; }
+  .home-map .sec-head h2 { margin-bottom: 0; }
+  .home-map .sec-head p { margin: 0 0 6px; }
+}
+.map-frame { position: relative; margin: clamp(12px, 3vh, 30px) 44px 0; }
+.home-map .galaxy { height: clamp(400px, calc(100vh - 200px), 760px); }
 .corner { position: absolute; width: 22px; height: 22px; border-color: var(--gold-line); border-style: solid; z-index: 2; pointer-events: none; }
 .corner.tl { top: 0; left: 0; border-width: 1px 0 0 1px; }
 .corner.tr { top: 0; right: 0; border-width: 1px 1px 0 0; }
@@ -498,10 +509,11 @@ table.results { width: 100%; border-collapse: collapse; font-size: 13.5px; min-w
   .nav button[aria-current="page"]::after { display: none; }
   .nav button[aria-current="page"] { border-bottom: 1px solid var(--gold); }
   .home, .page { margin: 0 -16px; }
-  .home-hero { height: auto; min-height: 0; padding: 260px 0 40px; }
-  .home-art { object-position: 20% 30%; height: 70%; }
-  .home-copy { position: relative; right: auto; bottom: auto; top: auto; width: auto; padding: 0 20px; gap: 24px; }
-  .home-stats { position: relative; left: auto; bottom: auto; padding: 30px 20px 30px; gap: 22px; }
+  .home-hero { display: block; min-height: 0; padding-top: 250px; }
+  .home-art { width: 100%; height: 300px; bottom: auto;
+    -webkit-mask-image: linear-gradient(0deg, transparent 0%, #000 45%); mask-image: linear-gradient(0deg, transparent 0%, #000 45%); }
+  .home-copy { padding: 0 20px 40px; max-width: none; }
+  .home-stats { gap: 22px; }
   .home-stats dd { font-size: 34px; }
   .home-stats div { min-width: 0; }
   .sec-head { padding: 0 20px; }

@@ -82,16 +82,17 @@ export function Hero({
       {/* I. La portada es la herramienta: arte a pantalla completa, una frase
           y el buscador. Nada que leer antes de probar. */}
       <section className="home-hero">
-        <img className="home-art" src="/art/k2-138.webp" alt="" />
-        <div className="home-scrim" />
+        {/* El arte es un panel a la derecha que se funde con la noche, no un
+            fondo con texto encima: así nada se pisa, mida lo que mida la
+            pantalla. */}
+        <div className="home-art" aria-hidden="true">
+          <img src="/art/k2-138.webp" alt="" />
+        </div>
         <div className="home-copy">
-          <div>
-            <span className="eyebrow gold">Exoplanetas confirmados · NASA</span>
-            <h1>
-              Encontrá los mundos <em>más raros</em> que nadie miró todavía
-            </h1>
-          </div>
-          <div>
+          <span className="eyebrow gold">Exoplanetas confirmados · NASA</span>
+          <h1>
+            Encontrá los mundos <em>más raros</em> que nadie miró todavía
+          </h1>
           <SearchBox big busy={busy} placeholder="Preguntá por un grupo de planetas…" onAsk={onAsk} />
           <ol className="examples">
             {ANALYSIS_EXAMPLES.slice(0, 3).map((q, i) => (
@@ -112,22 +113,21 @@ export function Hero({
               </button>
             ))}
           </p>
-          </div>
+          <dl className="home-stats">
+            <div>
+              <dd>{c ? fmt(c.n, 0) : "—"}</dd>
+              <dt>en el catálogo</dt>
+            </div>
+            <div>
+              <dd className="pink">{c ? fmt(c.rare, 0) : "—"}</dd>
+              <dt>los más raros</dt>
+            </div>
+            <div>
+              <dd>{c ? fmt(c.target, 0) : "—"}</dd>
+              <dt>sin mirar todavía</dt>
+            </div>
+          </dl>
         </div>
-        <dl className="home-stats">
-          <div>
-            <dd>{c ? fmt(c.n, 0) : "—"}</dd>
-            <dt>en el catálogo</dt>
-          </div>
-          <div>
-            <dd className="pink">{c ? fmt(c.rare, 0) : "—"}</dd>
-            <dt>los más raros</dt>
-          </div>
-          <div>
-            <dd>{c ? fmt(c.target, 0) : "—"}</dd>
-            <dt>sin mirar todavía</dt>
-          </div>
-        </dl>
         <p className="credit">Sistema K2-138 (ilustración) · NASA/JPL-Caltech/R. Hurt (IPAC)</p>
       </section>
 

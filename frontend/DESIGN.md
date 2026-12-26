@@ -58,7 +58,7 @@ Barra lateral (arriba, como pestañas, en el celular):
 
 ## Componentes
 
-- **Portada en tres movimientos:** I, el héroe a pantalla completa (sistema K2-138) con el título arriba, la estrella del cuadro en el medio y el buscador abajo, más tres cifras reales; II, el mapa (la galaxia, en marfil y azul pálido con órbitas doradas, dentro de esquinas de encuadre); III, las tres maneras de preguntar como arcos con íconos de línea dorada dibujados para esta marca.
+- **Portada en tres movimientos:** I, el héroe: texto en flujo normal a la izquierda (título, buscador, ejemplos y tres cifras reales) y el sistema K2-138 como panel a la derecha que se funde con la noche. Nada va encima del cuadro: la primera versión ponía el texto sobre la imagen y en una notebook con zoom el título tapaba la estrella y las cifras quedaban cortadas. Los tamaños dependen también del alto de la pantalla (`vh`), no solo del ancho; II, el mapa (la galaxia, en marfil y azul pálido con órbitas doradas, dentro de esquinas de encuadre), con título y explicación lado a lado para que entre entero en una pantalla baja; III, las tres maneras de preguntar como arcos con íconos de línea dorada dibujados para esta marca.
 - **Páginas de ayuda:** cabecera con arte a todo el ancho y título en serif; contenido en columnas separadas por filetes, con numeración romana.
 - **Barra lateral como índice:** números dorados en mono, filetes entre ítems, el activo marcado con ✦. Sin íconos genéricos ni bloques resaltados.
 - **Botón principal** marfil sólido; el resto, borde fino transparente que se vuelve dorado al pasar. Deshabilitado sigue visible.
